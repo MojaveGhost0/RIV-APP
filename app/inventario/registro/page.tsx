@@ -1209,18 +1209,18 @@ export default function RegistroPropiedad() {
                   </div>
 
                   {/* SELECTOR DE MODO: Propietario Existente vs Nuevo */}
-                  <div className="bg-gray-100/90 p-1 rounded-xl flex gap-1 border border-gray-200/80">
+                  <div className="bg-gray-100/90 p-1 rounded-xl grid grid-cols-2 gap-1.5 border border-gray-200/80">
                     <button
                       type="button"
                       onClick={handleSwitchToExisting}
-                      className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${ownerMode === 'existing'
+                      className={`py-2.5 px-2 rounded-lg text-[11px] sm:text-xs font-bold transition-all flex items-center justify-center gap-1.5 min-w-0 ${ownerMode === 'existing'
                           ? 'bg-white text-vinotinto shadow-sm border border-vinotinto/20'
                           : 'text-gray-600 hover:text-gray-900'
                         }`}
                     >
-                      <Search size={14} />
-                      <span>Buscar Registrado</span>
-                      <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-extrabold ${ownerMode === 'existing' ? 'bg-vinotinto/10 text-vinotinto' : 'bg-gray-200 text-gray-600'
+                      <Search size={13} className="shrink-0" />
+                      <span className="truncate">Registrado</span>
+                      <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold leading-none shrink-0 ${ownerMode === 'existing' ? 'bg-vinotinto/10 text-vinotinto' : 'bg-gray-200 text-gray-600'
                         }`}>
                         {registeredOwners.length}
                       </span>
@@ -1229,13 +1229,13 @@ export default function RegistroPropiedad() {
                     <button
                       type="button"
                       onClick={handleSwitchToNew}
-                      className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${ownerMode === 'new'
+                      className={`py-2.5 px-2 rounded-lg text-[11px] sm:text-xs font-bold transition-all flex items-center justify-center gap-1.5 min-w-0 ${ownerMode === 'new'
                           ? 'bg-white text-vinotinto shadow-sm border border-vinotinto/20'
                           : 'text-gray-600 hover:text-gray-900'
                         }`}
                     >
-                      <Plus size={14} />
-                      <span>+ Nuevo Propietario</span>
+                      <Plus size={14} className="shrink-0" />
+                      <span className="truncate">Nuevo Propietario</span>
                     </button>
                   </div>
 
@@ -1357,42 +1357,48 @@ export default function RegistroPropiedad() {
                         </div>
                       ) : (
                         /* CASO B: Propietario Seleccionado -> Ficha Confirmada con Auto-llenado */
-                        <div className="bg-gradient-to-br from-emerald-50/80 via-white to-teal-50/50 border-2 border-emerald-400/80 rounded-2xl p-4 space-y-4 shadow-sm">
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="flex items-center gap-3">
-                              <div className="w-11 h-11 rounded-full bg-gradient-to-br from-emerald-600 to-teal-700 text-white flex items-center justify-center font-black text-base shadow-sm">
-                                {selectedOwner.nombre.charAt(0).toUpperCase()}
-                              </div>
-                              <div>
-                                <div className="flex items-center gap-1.5">
-                                  <span className="text-[10px] font-black bg-emerald-600 text-white px-2 py-0.5 rounded-full flex items-center gap-1 uppercase tracking-wide">
-                                    <CheckCircle2 size={11} /> Propietario Registrado
-                                  </span>
-                                  {selectedOwner.totalProperties > 0 && (
-                                    <span className="text-[10px] font-semibold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
-                                      {selectedOwner.totalProperties} {selectedOwner.totalProperties === 1 ? 'inmueble' : 'inmuebles'}
-                                    </span>
-                                  )}
+                        <div className="bg-gradient-to-br from-emerald-50/80 via-white to-teal-50/50 border-2 border-emerald-400/80 rounded-2xl p-4 space-y-3.5 shadow-sm overflow-hidden">
+                          <div className="space-y-2.5">
+                            <div className="flex items-center justify-between gap-2.5">
+                              <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                                <div className="w-10 h-10 shrink-0 rounded-full bg-gradient-to-br from-emerald-600 to-teal-700 text-white flex items-center justify-center font-black text-base shadow-sm">
+                                  {selectedOwner.nombre.charAt(0).toUpperCase()}
                                 </div>
-                                <h3 className="text-base font-bold text-gray-900 mt-1">
-                                  {selectedOwner.nombre}
-                                </h3>
+                                <div className="min-w-0 flex-1">
+                                  <h3 className="text-sm sm:text-base font-extrabold text-gray-900 truncate">
+                                    {selectedOwner.nombre}
+                                  </h3>
+                                  <p className="text-[11px] text-emerald-700 font-semibold">
+                                    Ficha vinculada al CRM
+                                  </p>
+                                </div>
                               </div>
+
+                              <button
+                                type="button"
+                                onClick={handleDeselectOwner}
+                                className="shrink-0 text-[11px] font-bold text-gray-600 hover:text-vinotinto bg-white px-2.5 py-1.5 rounded-xl border border-gray-200 shadow-xs hover:border-vinotinto/40 transition inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+                              >
+                                <X size={13} className="shrink-0" /> Cambiar
+                              </button>
                             </div>
 
-                            <button
-                              type="button"
-                              onClick={handleDeselectOwner}
-                              className="text-xs font-bold text-gray-600 hover:text-vinotinto bg-white px-3 py-1.5 rounded-xl border border-gray-200 shadow-xs hover:border-vinotinto/40 transition flex items-center gap-1"
-                            >
-                              <X size={13} /> Cambiar
-                            </button>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="inline-flex items-center gap-1 text-[10px] font-black bg-emerald-600 text-white px-2.5 py-0.5 rounded-full uppercase tracking-wide whitespace-nowrap">
+                                <CheckCircle2 size={11} className="shrink-0" /> Propietario Registrado
+                              </span>
+                              {selectedOwner.totalProperties > 0 && (
+                                <span className="inline-flex items-center text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full whitespace-nowrap">
+                                  {selectedOwner.totalProperties} {selectedOwner.totalProperties === 1 ? 'inmueble' : 'inmuebles'}
+                                </span>
+                              )}
+                            </div>
                           </div>
 
                           {/* Datos cargados automáticamente */}
                           <div className="bg-white rounded-xl p-3 border border-emerald-100 space-y-2 text-xs">
                             {/* Teléfono */}
-                            <div className="flex items-center justify-between py-1 border-b border-gray-100">
+                            <div className="flex flex-wrap items-center justify-between gap-1.5 py-1 border-b border-gray-100">
                               <span className="text-gray-500 flex items-center gap-1 font-medium">
                                 <Phone size={13} className="text-emerald-600" /> Teléfono de Contacto:
                               </span>
