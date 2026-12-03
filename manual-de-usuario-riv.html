@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manual de Usuario — RIV Margarita Premier</title>
+  <style>
+    :root {
+      --vinotinto: #800020;
+      --vinotinto-dark: #590016;
+      --dorado: #D4AF37;
+      --gris-bg: #F3F4F6;
+      --texto: #1F2937;
+      --muted: #6B7280;
+      --borde: #E5E7EB;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', Inter, system-ui, -apple-system, sans-serif;
+      color: var(--texto);
+      background: var(--gris-bg);
+      line-height: 1.6;
+    }
+    .toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: #ffffff;
+      border-bottom: 3px solid var(--vinotinto);
+      padding: 12px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+    }
+    .toolbar-title {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 800;
+      color: var(--vinotinto);
+      font-size: 15px;
+    }
+    .toolbar-title img {
+      height: 36px;
+      width: auto;
+      object-fit: contain;
+    }
+    .btn-print {
+      background: linear-gradient(135deg, var(--vinotinto), var(--vinotinto-dark));
+      color: #ffffff;
+      border: 1.5px solid var(--dorado);
+      padding: 10px 20px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(128,0,32,0.2);
+    }
+    .btn-print:hover { opacity: 0.92; }
+
+    .page-sheet {
+      max-width: 920px;
+      margin: 28px auto 60px;
+      background: #ffffff;
+      border-radius: 20px;
+      box-shadow: 0 10px 35px rgba(0,0,0,0.07);
+      overflow: hidden;
+      border: 1px solid var(--borde);
+    }
+
+    /* PORTADA */
+    .cover {
+      background: linear-gradient(145deg, #4A0012 0%, #800020 55%, #590016 100%);
+      color: #ffffff;
+      padding: 56px 48px;
+      text-align: center;
+      border-bottom: 5px solid var(--dorado);
+      position: relative;
+    }
+    .cover-logo-box {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: #ffffff;
+      padding: 16px 26px;
+      border-radius: 20px;
+      border: 2px solid var(--dorado);
+      box-shadow: 0 12px 30px rgba(0,0,0,0.28);
+      margin-bottom: 24px;
+    }
+    .cover-logo-box img {
+      height: 82px;
+      width: auto;
+      object-fit: contain;
+    }
+    .cover-tag {
+      display: inline-block;
+      background: rgba(212,175,55,0.18);
+      border: 1px solid rgba(212,175,55,0.6);
+      color: #FCE8A6;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      padding: 6px 16px;
+      border-radius: 999px;
+      margin-bottom: 16px;
+    }
+    .cover h1 {
+      margin: 0;
+      font-size: 34px;
+      font-weight: 900;
+      letter-spacing: -0.5px;
+    }
+    .cover h2 {
+      margin: 10px 0 0;
+      font-size: 17px;
+      font-weight: 500;
+      color: rgba(255,255,255,0.88);
+    }
+    .cover-meta {
+      margin-top: 32px;
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 16px;
+      font-size: 12px;
+      color: rgba(255,255,255,0.85);
+    }
+    .cover-meta span {
+      background: rgba(0,0,0,0.24);
+      padding: 6px 14px;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+
+    /* CONTENIDO */
+    .content {
+      padding: 40px 48px;
+    }
+    .toc {
+      background: #FFF9FA;
+      border: 1px solid #F3D5DC;
+      border-left: 5px solid var(--vinotinto);
+      border-radius: 14px;
+      padding: 22px 28px;
+      margin-bottom: 36px;
+    }
+    .toc h3 {
+      margin: 0 0 12px;
+      color: var(--vinotinto);
+      font-size: 16px;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+    }
+    .toc ol {
+      margin: 0;
+      padding-left: 20px;
+      columns: 2;
+      gap: 28px;
+      font-size: 13.5px;
+    }
+    .toc li { margin-bottom: 6px; }
+    .toc a {
+      color: var(--texto);
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .toc a:hover { color: var(--vinotinto); text-decoration: underline; }
+
+    section {
+      margin-bottom: 38px;
+      page-break-inside: avoid;
+    }
+    .sec-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      border-bottom: 2px solid #F3F4F6;
+      padding-bottom: 8px;
+      margin-bottom: 16px;
+    }
+    .sec-num {
+      background: var(--vinotinto);
+      color: #ffffff;
+      font-weight: 900;
+      font-size: 13px;
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      border: 1.5px solid var(--dorado);
+    }
+    .sec-header h2 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--vinotinto);
+    }
+    h3 {
+      font-size: 15px;
+      font-weight: 800;
+      color: #111827;
+      margin: 18px 0 8px;
+    }
+    p { margin: 0 0 10px; font-size: 14px; }
+    ul, ol { margin: 6px 0 14px; padding-left: 22px; font-size: 14px; }
+    li { margin-bottom: 5px; }
+
+    .callout {
+      background: #F9FAFB;
+      border: 1px solid var(--borde);
+      border-left: 4px solid var(--dorado);
+      border-radius: 10px;
+      padding: 13px 16px;
+      margin: 14px 0;
+      font-size: 13.5px;
+    }
+    .callout.warn {
+      background: #FFFBEB;
+      border-color: #FDE68A;
+      border-left-color: #D97706;
+    }
+    .callout.vinotinto {
+      background: #FFF5F7;
+      border-color: #FECDD3;
+      border-left-color: var(--vinotinto);
+    }
+    .callout strong { color: #111827; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 14px 0 18px;
+      font-size: 13px;
+    }
+    th {
+      background: var(--vinotinto);
+      color: #ffffff;
+      text-align: left;
+      padding: 9px 12px;
+      font-weight: 700;
+    }
+    td {
+      border: 1px solid var(--borde);
+      padding: 8px 12px;
+      vertical-align: top;
+    }
+    tr:nth-child(even) td { background: #F9FAFB; }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .b-admin { background: #FEE2E2; color: #991B1B; }
+    .b-asesor { background: #DBEAFE; color: #1E40AF; }
+    .b-green { background: #DCFCE7; color: #166534; }
+    .b-purple { background: #F3E8FF; color: #6B21A8; }
+
+    .footer-doc {
+      background: #F9FAFB;
+      border-top: 2px solid var(--borde);
+      padding: 20px 48px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    @media print {
+      body { background: #ffffff; }
+      .toolbar { display: none !important; }
+      .page-sheet { margin: 0; border: none; box-shadow: none; max-width: 100%; border-radius: 0; }
+      .cover { page-break-after: always; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .sec-num, th, .callout, .toc, .badge { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
+    @media (max-width: 720px) {
+      .content, .cover, .footer-doc { padding: 24px 20px; }
+      .toc ol { columns: 1; }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <div class="toolbar-title">
+      <img src="public/logo-riv.png" alt="RIV Margarita Premier" onerror="this.style.display='none'" />
+      <span>Manual de Usuario Oficial — RIV Margarita Premier</span>
+    </div>
+    <button class="btn-print" onclick="window.print()">🖨 Imprimir / Guardar como PDF</button>
+  </div>
+
+  <div class="page-sheet">
+    <!-- PORTADA -->
+    <div class="cover">
+      <div class="cover-logo-box">
+        <img src="public/logo-riv.png" alt="Logo RIV Margarita Premier" onerror="this.parentElement.style.display='none'" />
+      </div>
+      <div><span class="cover-tag">Documentación Oficial del Sistema</span></div>
+      <h1>MANUAL DE USUARIO</h1>
+      <h2>Plataforma Integral de Gestión Inmobiliaria — RIV Margarita Premier</h2>
+      <div class="cover-meta">
+        <span><strong>Empresa:</strong> RIV Margarita Premier</span>
+        <span><strong>RIF:</strong> J-11055496-2</span>
+        <span><strong>Ubicación:</strong> Isla de Margarita, Venezuela</span>
+        <span><strong>Versión del Sistema:</strong> v1.0 Premier</span>
+      </div>
+    </div>
+
+    <!-- CONTENIDO -->
+    <div class="content">
+      <!-- ÍNDICE -->
+      <div class="toc">
+        <h3>Tabla de Contenido</h3>
+        <ol>
+          <li><a href="#sec-1">Introducción y Requisitos del Sistema</a></li>
+          <li><a href="#sec-2">Acceso al Sistema y Recuperación de Contraseña</a></li>
+          <li><a href="#sec-3">Roles y Permisos (Administrador vs. Asesor)</a></li>
+          <li><a href="#sec-4">Panel de Inicio (Dashboard) y Banner Top Ventas</a></li>
+          <li><a href="#sec-5">Inventario y Búsqueda Semántica con IA</a></li>
+          <li><a href="#sec-6">Registro de Inmuebles (Venta y Alquiler Fijo)</a></li>
+          <li><a href="#sec-7">Ficha de Inmueble, Estados y Marketing Multicanal</a></li>
+          <li><a href="#sec-8">Agenda de Citas y Notificaciones Automáticas</a></li>
+          <li><a href="#sec-9">CRM de Clientes y Expedientes PDF</a></li>
+          <li><a href="#sec-10">Panel Gerencial de Estadísticas (KPIs) y Reportes</a></li>
+          <li><a href="#sec-11">Perfil de Usuario y Gestión de Equipo</a></li>
+          <li><a href="#sec-12">Preguntas Frecuentes y Soporte Técnico</a></li>
+        </ol>
+      </div>
+
+      <!-- SECCIÓN 1 -->
+      <section id="sec-1">
+        <div class="sec-header">
+          <span class="sec-num">1</span>
+          <h2>Introducción y Requisitos del Sistema</h2>
+        </div>
+        <p>
+          <strong>RIV Margarita Premier</strong> es una aplicación web progresiva (optimizada para dispositivos móviles y computadoras de escritorio) diseñada para centralizar la operación diaria de la agencia inmobiliaria en la Isla de Margarita. Integra gestión de inventario en tiempo real, búsqueda semántica asistida por Inteligencia Artificial, CRM de propietarios y prospectos, agenda con recordatorios automáticos por correo electrónico, generador de material de marketing y tablero ejecutivo de KPIs.
+        </p>
+        <h3>Requisitos Técnicos Mínimos</h3>
+        <ul>
+          <li><strong>Navegador compatible:</strong> Google Chrome, Safari (iOS), Microsoft Edge o Mozilla Firefox actualizados.</li>
+          <li><strong>Conexión a Internet:</strong> Requerida para sincronizar propiedades en la nube (Supabase), cargar fotografías (Cloudinary) y ejecutar el motor de búsqueda inteligente (IA).</li>
+          <li><strong>Dispositivo:</strong> Teléfono inteligente (Android / iOS), tableta o computadora portátil/escritorio.</li>
+        </ul>
+      </section>
+
+      <!-- SECCIÓN 2 -->
+      <section id="sec-2">
+        <div class="sec-header">
+          <span class="sec-num">2</span>
+          <h2>Acceso al Sistema y Recuperación de Contraseña</h2>
+        </div>
+        <h3>2.1 Inicio de Sesión</h3>
+        <ol>
+          <li>Ingrese a la dirección web oficial de la plataforma desde su navegador.</li>
+          <li>En la pantalla de acceso, introduzca su <strong>Nombre de Usuario</strong> (por ejemplo: <code>gerardo garcia</code>, <code>Juan Garcia</code>) y su <strong>Contraseña</strong>.</li>
+          <li>Puede pulsar el ícono del ojo para verificar visualmente la clave antes de presionar <strong>Iniciar Sesión</strong>.</li>
+        </ol>
+        <h3>2.2 Recuperación de Contraseña por Correo (Gmail)</h3>
+        <ol>
+          <li>En la pantalla de inicio de sesión, pulse el enlace <strong>"¿Olvidaste tu contraseña?"</strong>.</li>
+          <li>Ingrese su <strong>correo electrónico</strong> (o nombre de usuario asociado) y presione <strong>Enviar Enlace de Recuperación</strong>.</li>
+          <li>El sistema enviará automáticamente un correo oficial desde <code>riv.margaritap@gmail.com</code> con un enlace de seguridad válido por <strong>60 minutos</strong>.</li>
+          <li>Abra el correo, haga clic en <strong>"Restablecer mi Contraseña"</strong>, confirme su nombre de usuario, escriba su nueva clave (mínimo 6 caracteres) y guarde los cambios.</li>
+        </ol>
+        <div class="callout warn">
+          <strong>Seguridad:</strong> Si el correo no aparece en su Bandeja de Entrada principal, revise la carpeta de <em>Spam</em> o <em>Promociones</em>. Por seguridad, el enlace caduca automáticamente tras 1 hora.
+        </div>
+      </section>
+
+      <!-- SECCIÓN 3 -->
+      <section id="sec-3">
+        <div class="sec-header">
+          <span class="sec-num">3</span>
+          <h2>Roles y Permisos del Sistema</h2>
+        </div>
+        <p>El acceso a módulos sensibles y acciones administrativas está controlado por dos niveles de usuario:</p>
+        <table>
+          <thead>
+            <tr>
+              <th>Módulo / Funcionalidad</th>
+              <th><span class="badge b-admin">ADMIN</span> Administrador</th>
+              <th><span class="badge b-asesor">ASESOR</span> Asesor Inmobiliario</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Panel de Inicio, Inventario y Búsqueda IA</td>
+              <td>Acceso total</td>
+              <td>Acceso total</td>
+            </tr>
+            <tr>
+              <td>Registrar, Editar y Exportar Marketing de Inmuebles</td>
+              <td>Todos los inmuebles</td>
+              <td>Inmuebles del catálogo / propios</td>
+            </tr>
+            <tr>
+              <td>Eliminar Inmuebles del Inventario</td>
+              <td>Permitido</td>
+              <td>Restringido</td>
+            </tr>
+            <tr>
+              <td>Agenda de Citas y CRM de Clientes</td>
+              <td>Acceso total + Exportar PDF</td>
+              <td>Acceso total + Exportar PDF</td>
+            </tr>
+            <tr>
+              <td>Panel de Estadísticas (KPIs) y Reporte Ejecutivo PDF</td>
+              <td>Acceso exclusivo</td>
+              <td>Bloqueado (no visible)</td>
+            </tr>
+            <tr>
+              <td>Gestión de Equipo (Crear / Suspender Usuarios)</td>
+              <td>Acceso exclusivo</td>
+              <td>Solo edición de perfil propio</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- SECCIÓN 4 -->
+      <section id="sec-4">
+        <div class="sec-header">
+          <span class="sec-num">4</span>
+          <h2>Panel de Inicio (Dashboard) y Banner Top Ventas</h2>
+        </div>
+        <p>Al ingresar al sistema, la pantalla principal <strong>Inicio</strong> ofrece una vista ejecutiva instantánea:</p>
+        <ul>
+          <li><strong>Barra de Navegación Inferior:</strong> Permite cambiar con un toque entre <em>Inicio</em>, <em>Inventario</em>, <em>Agenda</em>, <em>CRM</em>, <em>KPIs</em> (solo Admin) y <em>Perfil</em>.</li>
+          <li><strong>Banner VIP "Captador Líder en Ventas del Mes":</strong> Tarjeta destacada en Vinotinto y Dorado que reconoce automáticamente al asesor con mayor número de ventas cerradas y volumen facturado en USD del mes en curso.</li>
+          <li><strong>Tarjetas de Resumen:</strong> Contadores rápidos de inmuebles activos, citas programadas del día y accesos directos para registrar una propiedad o agendar una visita.</li>
+        </ul>
+      </section>
+
+      <!-- SECCIÓN 5 -->
+      <section id="sec-5">
+        <div class="sec-header">
+          <span class="sec-num">5</span>
+          <h2>Inventario y Búsqueda Semántica con Inteligencia Artificial</h2>
+        </div>
+        <p>El módulo <strong>Inventario</strong> concentra todo el catálogo de propiedades en venta y alquiler fijo:</p>
+        <h3>5.1 Búsqueda Inteligente con IA (1536 Dimensiones)</h3>
+        <ul>
+          <li>En la barra superior puede buscar por <strong>código fijo</strong> (ej. <code>RIV-012</code>), por zona (ej. <code>Pampatar</code>) o escribiendo en <strong>lenguaje natural</strong> (ej. <em>"apartamento en alquiler barato"</em> o <em>"casa con piscina cerca de la playa menos de 120k"</em>).</li>
+          <li>El motor semántico vectoriza la consulta en <strong>1536 dimensiones</strong>, prioriza automáticamente las propiedades de <strong>Alquiler Fijo</strong> y ordena por menor precio cuando se buscan alquileres económicos.</li>
+        </ul>
+        <h3>5.2 Filtros y Reporte General PDF</h3>
+        <ul>
+          <li>Use las pestañas superiores para filtrar por estado (<em>Todas</em>, <em>Activas</em>, <em>Alquiler</em>, <em>Alquiladas</em>, <em>Reservadas</em>, <em>Vendidas</em>, <em>Suspendidas</em>) o abra los filtros avanzados por municipio, tipo y rango de precio.</li>
+          <li>Pulse el botón <strong>PDF</strong> en la cabecera para descargar el <strong>Reporte General de Inventario</strong> en formato horizontal A4 con el logotipo corporativo, RIF <code>J-11055496-2</code> y el resumen del catálogo filtrado.</li>
+        </ul>
+      </section>
+
+      <!-- SECCIÓN 6 -->
+      <section id="sec-6">
+        <div class="sec-header">
+          <span class="sec-num">6</span>
+          <h2>Registro de Inmuebles (Venta y Alquiler Fijo)</h2>
+        </div>
+        <p>Para cargar una nueva propiedad, pulse el botón <strong>+ Captar / Nuevo Inmueble</strong> en el Inventario. El asistente guiado consta de <strong>5 pasos</strong>:</p>
+        <ol>
+          <li><strong>Paso 1 — Datos Principales y Modalidad:</strong>
+            <ul>
+              <li>Seleccione la <strong>Modalidad de Operación</strong>: <em>Venta</em> o <em>Alquiler Fijo</em>.</li>
+              <li>El <strong>Código de Inmueble</strong> (ej. <code>RIV-015</code>) se genera automáticamente como identificador único y <strong>no es modificable</strong>.</li>
+              <li>Complete el <em>Título</em> (máx. 100 caracteres), <em>Ubicación en Margarita</em> (máx. 120 caracteres), <em>Precio USD</em>, <em>Área (m²)</em>, habitaciones, baños y estado.</li>
+              <li>Si selecciona modalidad <strong>Alquiler Fijo</strong>, los únicos estados disponibles son <strong>Activa</strong> y <strong>Alquilado</strong>. Al marcar <em>Alquilado</em>, se desplegará una alerta obligatoria para escoger el plazo del contrato: <strong>3 meses</strong>, <strong>6 meses</strong> o <strong>1 año</strong>.</li>
+            </ul>
+          </li>
+          <li><strong>Paso 2 — Descripción y Comodidades:</strong> Redacte la descripción comercial (mínimo 15, máximo 1.200 caracteres) y marque los chips de comodidades (piscina, vista al mar, planta eléctrica, vigilancia 24/7, etc.).</li>
+          <li><strong>Paso 3 — Datos Confidenciales del Propietario (CRM):</strong> Seleccione un propietario ya existente en el CRM o registre uno nuevo (nombre máx. 80 car., teléfono máx. 25 car., condiciones de negociación y métodos de pago máx. 200 car. cada uno). Estos datos se ocultan en las fichas públicas.</li>
+          <li><strong>Paso 4 — Galería Fotográfica:</strong> Suba hasta 10 fotografías (JPG, PNG o WebP). La primera fotografía se asignará automáticamente como imagen <strong>PRINCIPAL</strong>.</li>
+          <li><strong>Paso 5 — Revisión y Publicación:</strong> Verifique el resumen final y pulse <strong>Publicar Inmueble</strong>. El sistema guardará la propiedad en Supabase, generará su vector semántico de 1536 dimensiones y creará automáticamente el registro de captación en el CRM.</li>
+        </ol>
+      </section>
+
+      <!-- SECCIÓN 7 -->
+      <section id="sec-7">
+        <div class="sec-header">
+          <span class="sec-num">7</span>
+          <h2>Ficha de Inmueble, Trazabilidad y Marketing Multicanal</h2>
+        </div>
+        <p>Al abrir cualquier propiedad desde el inventario se muestra su <strong>Ficha Completa</strong>:</p>
+        <ul>
+          <li><strong>Cambio de Estado con Trazabilidad:</strong>
+            <ul>
+              <li>Al marcar como <strong>Reservada</strong> o <strong>Vendida</strong>, el sistema solicita indicar qué asesor realizó la reserva (<code>reservadoPor</code>) o cerró la venta (<code>vendidoPor</code>) para contabilizarlo en los KPIs y el ranking del mes.</li>
+              <li>En propiedades de <strong>Alquiler Fijo</strong>, al cambiar a <strong>Alquilado</strong> aparece la alerta de selección de plazo (<em>3 meses</em>, <em>6 meses</em> o <em>1 año</em>).</li>
+            </ul>
+          </li>
+          <li><strong>Edición de Inmueble:</strong> Pulse el botón de editar para actualizar precio, descripción, comodidades, fotos o datos de negociación (manteniendo el código único bloqueado).</li>
+          <li><strong>Estudio de Marketing Multicanal (Exportar):</strong> Pulse <strong>Compartir / Exportar</strong> para generar automáticamente:
+            <ul>
+              <li><strong>Ficha Comercial PDF (A4):</strong> Plantilla A (Clásica) o Plantilla B (Gold Edition) con logotipo oficial, RIF <code>J-11055496-2</code>, especificaciones y código QR.</li>
+              <li><strong>Instagram Story (9:16) y WhatsApp Card (1:1):</strong> Imágenes PNG HD listas para compartir directamente desde el teléfono.</li>
+              <li><strong>Video Reel / TikTok (9:16):</strong> Video animado automático con transición Ken Burns de las fotos del inmueble y cierre corporativo con datos del asesor.</li>
+            </ul>
+          </li>
+        </ul>
+      </section>
+
+      <!-- SECCIÓN 8 -->
+      <section id="sec-8">
+        <div class="sec-header">
+          <span class="sec-num">8</span>
+          <h2>Agenda de Citas y Notificaciones Automáticas</h2>
+        </div>
+        <ul>
+          <li><strong>Crear una Cita:</strong> Pulse <strong>+ Nueva Cita</strong>, elija el tipo (<em>Mostrar Propiedad</em>, <em>Captar</em>, <em>Firma</em>, <em>Oficina</em>), fecha, hora, cliente y los asesores participantes. Al guardar, el sistema envía una notificación inmediata por correo a los asesores asignados.</li>
+          <li><strong>Recordatorios Automáticos:</strong> El sistema programa alertas por Gmail antes de la cita para evitar inasistencias.</li>
+        </ul>
+        <div class="callout vinotinto">
+          <strong>Regla de Validación Estricta:</strong> El botón <strong>"Completar Cita"</strong> solo se habilita el <strong>mismo día programado</strong> de la visita. No es posible marcar como completadas citas de fechas futuras o pasadas, garantizando la integridad de las estadísticas de gestión.
+        </div>
+      </section>
+
+      <!-- SECCIÓN 9 -->
+      <section id="sec-9">
+        <div class="sec-header">
+          <span class="sec-num">9</span>
+          <h2>CRM de Clientes y Expedientes PDF</h2>
+        </div>
+        <ul>
+          <li><strong>Centralización Automática:</strong> Cada vez que se registra un inmueble, su propietario aparece automáticamente en el módulo <strong>CRM</strong> junto a sus propiedades vinculadas y condiciones de negociación.</li>
+          <li><strong>Bitácora de Interacciones:</strong> Registre llamadas, mensajes de WhatsApp, visitas o avances comerciales para mantener el historial completo del cliente.</li>
+          <li><strong>Exportar Expediente PDF:</strong> Dentro de la ficha de cualquier cliente, pulse el botón <strong>PDF</strong> para generar el <em>Expediente Integral de Cliente</em> con el logotipo oficial, RIF <code>J-11055496-2</code>, propiedades asociadas e historial cronológico.</li>
+        </ul>
+      </section>
+
+      <!-- SECCIÓN 10 -->
+      <section id="sec-10">
+        <div class="sec-header">
+          <span class="sec-num">10</span>
+          <h2>Panel Gerencial de Estadísticas (KPIs) y Reportes</h2>
+        </div>
+        <p><em>Módulo exclusivo para usuarios con rol Administrador (<span class="badge b-admin">ADMIN</span>).</em></p>
+        <ul>
+          <li><strong>Selector de Período y Alcance:</strong> Navegue entre meses/años y alterne entre <em>Actividad del Mes</em> o <em>Cartera Acumulada</em>.</li>
+          <li><strong>Indicadores y Gráficos Interactivos:</strong> Distribución del inventario por estado, rendimiento individual por asesor (captaciones, reservas, ventas cerradas y citas concretadas), análisis de precio promedio por m² y alertas de inmuebles sobreprecio u oportunidad.</li>
+          <li><strong>Exportar Informe Ejecutivo PDF:</strong> Pulse <strong>Exportar Informe</strong> para personalizar qué secciones incluir (Global de la agencia o individual por asesor) y descargar el documento A4 con el logotipo corporativo, cintillo superior optimizado sin solapamientos y RIF <code>J-11055496-2</code>.</li>
+        </ul>
+      </section>
+
+      <!-- SECCIÓN 11 -->
+      <section id="sec-11">
+        <div class="sec-header">
+          <span class="sec-num">11</span>
+          <h2>Perfil de Usuario y Gestión de Equipo</h2>
+        </div>
+        <ul>
+          <li><strong>Datos Personales:</strong> Actualice su teléfono de contacto oficial (utilizado automáticamente en fichas PDF y tarjetas de WhatsApp) o cierre sesión de forma segura.</li>
+          <li><strong>Personalización de Logotipo:</strong> Permite cargar un logotipo corporativo alternativo que se reflejará en la interfaz y en los reportes PDF.</li>
+          <li><strong>Administración de Usuarios (Solo Admin):</strong> Permite registrar nuevos asesores, asignar roles (<em>ADMIN</em> o <em>ASESOR</em>) y activar o suspender cuentas en cualquier momento.</li>
+        </ul>
+      </section>
+
+      <!-- SECCIÓN 12 -->
+      <section id="sec-12">
+        <div class="sec-header">
+          <span class="sec-num">12</span>
+          <h2>Preguntas Frecuentes y Soporte Técnico</h2>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Situación</th>
+              <th>Solución Recomendada</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>No puedo marcar una cita como "Completada".</td>
+              <td>Verifique que la fecha de la cita coincida exactamente con la fecha de hoy. Por política del sistema, solo las citas del día actual pueden completarse.</td>
+            </tr>
+            <tr>
+              <td>El código del inmueble (<code>RIV-XXX</code>) no me deja escribir.</td>
+              <td>Es un comportamiento intencional: el sistema asigna automáticamente códigos correlativos únicos e inmutables para evitar duplicados en el inventario.</td>
+            </tr>
+            <tr>
+              <td>No puedo escribir más texto en la descripción o título.</td>
+              <td>Cada campo cuenta con un límite máximo de caracteres (100 en título, 120 en ubicación, 1.200 en descripción) visible junto a la etiqueta para mantener fichas PDF limpias y legibles.</td>
+            </tr>
+            <tr>
+              <td>No recibo el correo de recuperación de contraseña.</td>
+              <td>Revise la carpeta de Spam o confirme que el correo electrónico ingresado sea válido. El remitente oficial es <code>riv.margaritap@gmail.com</code>.</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+    </div>
+
+    <div class="footer-doc">
+      <span><strong>RIV Margarita Premier</strong> · RIF: J-11055496-2 · Isla de Margarita, Venezuela</span>
+      <span>Manual de Usuario Oficial · v1.0</span>
+    </div>
+  </div>
+</body>
+</html>

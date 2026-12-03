@@ -1044,11 +1044,13 @@ export default function InmuebleDetalle({ params }: { params: { id: string } }) 
                     <label className="block font-bold text-gray-700 mb-1">Título del Inmueble *</label>
                     <input
                       type="text"
+                      maxLength={100}
                       value={editFormData.title}
                       onChange={e => setEditFormData({ ...editFormData, title: e.target.value })}
                       required
                       className="w-full p-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-vinotinto/40 focus:border-vinotinto outline-none text-sm font-medium"
                     />
+                    <p className="text-[10px] text-gray-400 text-right mt-0.5">{editFormData.title.length}/100</p>
                   </div>
                 </div>
 
@@ -1057,6 +1059,7 @@ export default function InmuebleDetalle({ params }: { params: { id: string } }) 
                     <label className="block font-bold text-gray-700 mb-1">Precio (USD) *</label>
                     <input
                       type="text"
+                      maxLength={12}
                       value={editFormData.price}
                       onChange={e => setEditFormData({ ...editFormData, price: e.target.value })}
                       required
@@ -1076,9 +1079,13 @@ export default function InmuebleDetalle({ params }: { params: { id: string } }) 
                 </div>
 
                 <div>
-                  <label className="block font-bold text-gray-700 mb-1">Ubicación *</label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block font-bold text-gray-700">Ubicación *</label>
+                    <span className="text-[10px] text-gray-400">{editFormData.location.length}/120</span>
+                  </div>
                   <input
                     type="text"
+                    maxLength={120}
                     value={editFormData.location}
                     onChange={e => setEditFormData({ ...editFormData, location: e.target.value })}
                     required
@@ -1146,9 +1153,13 @@ export default function InmuebleDetalle({ params }: { params: { id: string } }) 
                 </div>
 
                 <div>
-                  <label className="block font-bold text-gray-700 mb-1">Descripción</label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block font-bold text-gray-700">Descripción</label>
+                    <span className="text-[10px] text-gray-400">{editFormData.description.length}/1200</span>
+                  </div>
                   <textarea
                     rows={3}
+                    maxLength={1200}
                     value={editFormData.description}
                     onChange={e => setEditFormData({ ...editFormData, description: e.target.value })}
                     className="w-full p-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-vinotinto/40 focus:border-vinotinto outline-none text-sm leading-relaxed"
@@ -1165,6 +1176,7 @@ export default function InmuebleDetalle({ params }: { params: { id: string } }) 
                       <label className="block font-bold text-gray-700 mb-1">Nombre Propietario</label>
                       <input
                         type="text"
+                        maxLength={80}
                         value={editFormData.propietarioNombre}
                         onChange={e => setEditFormData({ ...editFormData, propietarioNombre: e.target.value })}
                         className="w-full p-2 border border-gray-200 rounded-xl focus:ring-2 focus:ring-vinotinto/40 focus:border-vinotinto outline-none text-xs"
@@ -1174,6 +1186,7 @@ export default function InmuebleDetalle({ params }: { params: { id: string } }) 
                       <label className="block font-bold text-gray-700 mb-1">Teléfono</label>
                       <input
                         type="text"
+                        maxLength={25}
                         value={editFormData.propietarioTelefono}
                         onChange={e => setEditFormData({ ...editFormData, propietarioTelefono: e.target.value })}
                         className="w-full p-2 border border-gray-200 rounded-xl focus:ring-2 focus:ring-vinotinto/40 focus:border-vinotinto outline-none text-xs font-mono"
@@ -1185,6 +1198,7 @@ export default function InmuebleDetalle({ params }: { params: { id: string } }) 
                     <label className="block font-bold text-gray-700 mb-1">Formas de Negociación</label>
                     <input
                       type="text"
+                      maxLength={200}
                       value={editFormData.formasNegociacion}
                       onChange={e => setEditFormData({ ...editFormData, formasNegociacion: e.target.value })}
                       placeholder="Ej: Precio negociable, acepta financiamiento..."
@@ -1196,6 +1210,7 @@ export default function InmuebleDetalle({ params }: { params: { id: string } }) 
                     <label className="block font-bold text-gray-700 mb-1">Métodos de Pago Aceptados</label>
                     <input
                       type="text"
+                      maxLength={200}
                       value={editFormData.metodosPago}
                       onChange={e => setEditFormData({ ...editFormData, metodosPago: e.target.value })}
                       placeholder="Ej: Efectivo USD, Zelle, Transferencia..."

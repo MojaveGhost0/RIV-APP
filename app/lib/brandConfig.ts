@@ -67,3 +67,45 @@ export function setCustomBrandLogo(logoUrlOrBase64: string): void {
     }
   }
 }
+
+/**
+ * Carga el logotipo corporativo activo como Base64 PNG con sus dimensiones naturales
+ * para incrustarlo proporcionalmente en todos los reportes PDF (jsPDF).
+ */
+export function loadBrandLogoBase64(
+  src?: string
+): Promise<{ dataUrl: string; width: number; height: number } | null> {
+  if (typeof window === 'undefined') return Promise.resolve(null);
+  const logoUrl = src || getActiveBrandLogo();
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+
+    const onDone = () => {
+      try {
+        const w = img.naturalWidth || img.width || 240;
+        const h = img.naturalHeight || img.height || 180;
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.drawImage(img, 0, 0);
+          resolve({ dataUrl: canvas.toDataURL('image/png'), width: w, height: h });
+          return;
+        }
+      } catch (err) {
+        console.warn('No se pudo convertir el logo a Base64:', err);
+      }
+      resolve(null);
+    };
+
+    img.onload = onDone;
+    img.onerror = () => resolve(null);
+    img.src = logoUrl;
+
+    if (img.complete && img.naturalWidth > 0) {
+      onDone();
+    }
+  });
+}

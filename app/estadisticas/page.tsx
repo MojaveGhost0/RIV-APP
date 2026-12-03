@@ -24,6 +24,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { normalize } from '../lib/searchEngine';
 import BrandLogo from '../components/BrandLogo';
 import { formatPrice, fmt } from '../lib/currency';
+import { BRAND_RIF, BRAND_LOCATION, loadBrandLogoBase64 } from '../lib/brandConfig';
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -173,7 +174,10 @@ async function generateKPIsPDF({
   recomendaciones,
   isCurrentMonth,
 }: GenerateKPIsPDFOptions) {
-  const { default: jsPDFConstructor } = await import('jspdf');
+  const [logoData, { default: jsPDFConstructor }] = await Promise.all([
+    loadBrandLogoBase64(),
+    import('jspdf'),
+  ]);
   const pdf = new jsPDFConstructor({
     orientation: 'portrait',
     unit: 'mm',
@@ -209,54 +213,103 @@ async function generateKPIsPDF({
     pdf.rect(marginX, 12.5, 32, 0.8, 'F');
 
     if (isFirstPage) {
+      // Logo corporativo a la izquierda con proporción conservada
+      let logoRenderedWidth = 0;
+      if (logoData) {
+        try {
+          const maxLogoH = 15.5;
+          const maxLogoW = 22;
+          const ratio = logoData.width / (logoData.height || 1);
+          let drawW = maxLogoH * ratio;
+          let drawH = maxLogoH;
+          if (drawW > maxLogoW) {
+            drawW = maxLogoW;
+            drawH = drawW / ratio;
+          }
+          const drawY = 14.8 + (maxLogoH - drawH) / 2;
+          pdf.addImage(logoData.dataUrl, 'PNG', marginX, drawY, drawW, drawH, undefined, 'FAST');
+          logoRenderedWidth = drawW + 3.5;
+        } catch (e) {
+          console.warn('Error al incrustar el logo en PDF de KPIs:', e);
+        }
+      }
+
+      const textX = marginX + logoRenderedWidth;
+      const maxLeftW = 94;
+      const maxRightW = 60;
+
+      // Bloque Izquierdo (nunca colisiona con metadatos derechos)
       pdf.setFont('helvetica', 'bold');
-      pdf.setFontSize(14);
+      pdf.setFontSize(12);
       pdf.setTextColor(...COLOR_PRIMARY);
-      pdf.text('RIV MARGARITA PREMIER · RED INMOBILIARIA DE VENEZUELA', marginX, 19.5);
+      pdf.text(fitString(pdf, 'RIV MARGARITA PREMIER', maxLeftW), textX, 19.2);
 
       pdf.setFont('helvetica', 'bold');
-      pdf.setFontSize(8);
+      pdf.setFontSize(7.5);
       pdf.setTextColor(...COLOR_GOLD);
-      pdf.text('SISTEMA INTEGRAL DE GESTIÓN · REPORTE EJECUTIVO DE KPIS Y MERCADO', marginX, 24);
-
-      pdf.setFont('helvetica', 'normal');
-      pdf.setFontSize(8);
-      pdf.setTextColor(...COLOR_DARK);
-      pdf.text('RIF: J-11055496-2  |  Isla de Margarita, Venezuela', marginX, 28);
-
-      pdf.setFont('helvetica', 'bold');
-      pdf.setFontSize(8);
-      pdf.setTextColor(...COLOR_DARK);
-      pdf.text(`Período: ${mesCapitalizado}`, pageWidth - marginX, 19, { align: 'right' });
+      pdf.text(fitString(pdf, 'REPORTE EJECUTIVO DE KPIS Y MERCADO', maxLeftW), textX, 23.6);
 
       pdf.setFont('helvetica', 'normal');
       pdf.setFontSize(7.5);
+      pdf.setTextColor(...COLOR_DARK);
+      pdf.text(fitString(pdf, `RIF: ${BRAND_RIF}  |  ${BRAND_LOCATION}`, maxLeftW), textX, 27.8);
+
+      // Bloque Derecho (Metadatos alineados a la derecha con recorte seguro)
+      pdf.setFont('helvetica', 'bold');
+      pdf.setFontSize(7.8);
+      pdf.setTextColor(...COLOR_DARK);
+      pdf.text(fitString(pdf, `Período: ${mesCapitalizado}`, maxRightW), pageWidth - marginX, 19.2, { align: 'right' });
+
+      pdf.setFont('helvetica', 'normal');
+      pdf.setFontSize(7.2);
       pdf.setTextColor(...COLOR_MUTED);
       const fechaStr = new Date().toLocaleDateString('es-VE', {
         day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
       });
-      pdf.text(`Generado: ${fechaStr}`, pageWidth - marginX, 23.5, { align: 'right' });
-      pdf.text('RIF: J-11055496-2 · Confidencial / Dirección', pageWidth - marginX, 27.5, { align: 'right' });
+      pdf.text(fitString(pdf, `Generado: ${fechaStr}`, maxRightW), pageWidth - marginX, 23.6, { align: 'right' });
+      pdf.text('Confidencial · Dirección', pageWidth - marginX, 27.8, { align: 'right' });
 
       pdf.setDrawColor(...COLOR_BORDER);
       pdf.setLineWidth(0.4);
-      pdf.line(marginX, 30.5, pageWidth - marginX, 30.5);
-      return 35.5;
+      pdf.line(marginX, 32, pageWidth - marginX, 32);
+      return 36.5;
     } else {
+      let miniLogoW = 0;
+      if (logoData) {
+        try {
+          const drawH = 6.5;
+          const ratio = logoData.width / (logoData.height || 1);
+          const drawW = Math.min(10, drawH * ratio);
+          pdf.addImage(logoData.dataUrl, 'PNG', marginX, 13.8, drawW, drawH, undefined, 'FAST');
+          miniLogoW = drawW + 2.5;
+        } catch {
+          // ignore
+        }
+      }
+
       pdf.setFont('helvetica', 'bold');
-      pdf.setFontSize(8);
+      pdf.setFontSize(7.8);
       pdf.setTextColor(...COLOR_PRIMARY);
-      pdf.text('RIV MARGARITA PREMIER  |  RIF: J-11055496-2  |  INFORME DE KPIS Y RENDIMIENTO', marginX, 17);
+      pdf.text(
+        fitString(pdf, `RIV MARGARITA PREMIER  |  RIF: ${BRAND_RIF}  |  INFORME DE KPIS`, 110),
+        marginX + miniLogoW,
+        18.2
+      );
 
       pdf.setFont('helvetica', 'normal');
-      pdf.setFontSize(7.5);
+      pdf.setFontSize(7.2);
       pdf.setTextColor(...COLOR_MUTED);
-      pdf.text(subtitle || `Período: ${mesCapitalizado}`, pageWidth - marginX, 17, { align: 'right' });
+      pdf.text(
+        fitString(pdf, subtitle || `Período: ${mesCapitalizado}`, 58),
+        pageWidth - marginX,
+        18.2,
+        { align: 'right' }
+      );
 
       pdf.setDrawColor(...COLOR_BORDER);
       pdf.setLineWidth(0.3);
-      pdf.line(marginX, 19.5, pageWidth - marginX, 19.5);
-      return 24;
+      pdf.line(marginX, 21.5, pageWidth - marginX, 21.5);
+      return 26;
     }
   };
 
@@ -869,9 +922,9 @@ async function generateKPIsPDF({
       });
     }
 
-  // =========================================================================
-  // MODO 2: REPORTE INDIVIDUAL DE ASESOR
-  // =========================================================================
+    // =========================================================================
+    // MODO 2: REPORTE INDIVIDUAL DE ASESOR
+    // =========================================================================
   } else {
     const targetAdvisor = advisorStats.find(a => normalize(a.nombre) === normalize(selectedAdvisorName || '')) || advisorStats[0];
     if (!targetAdvisor) return;
@@ -1230,10 +1283,10 @@ export default function Estadisticas() {
   const citasBase = modoAlcance === 'mes' ? citasPeriodo : appointments;
 
   // 1. Estado del inventario según el alcance
-  const activos     = propiedadesBase.filter(p => p.status === 'Activa').length;
-  const alquilados  = propiedadesBase.filter(p => p.status === 'Alquilada').length;
-  const reservados  = propiedadesBase.filter(p => p.status === 'Reservada').length;
-  const vendidos    = propiedadesBase.filter(p => p.status === 'Vendida').length;
+  const activos = propiedadesBase.filter(p => p.status === 'Activa').length;
+  const alquilados = propiedadesBase.filter(p => p.status === 'Alquilada').length;
+  const reservados = propiedadesBase.filter(p => p.status === 'Reservada').length;
+  const vendidos = propiedadesBase.filter(p => p.status === 'Vendida').length;
   const suspendidos = propiedadesBase.filter(p => p.status === 'Suspendida').length;
   const totalInmuebles = propiedadesBase.length;
 
@@ -1265,11 +1318,11 @@ export default function Estadisticas() {
   })();
 
   const STATUS_DATA = [
-    { name: 'Activos',     value: activos,      color: '#800020' },
+    { name: 'Activos', value: activos, color: '#800020' },
     ...(alquilados > 0 ? [{ name: 'Alquilados', value: alquilados, color: '#7E22CE' }] : []),
     ...(reservados > 0 ? [{ name: 'Reservados', value: reservados, color: '#2563EB' }] : []),
-    { name: 'Vendidos',    value: vendidos,     color: '#D4AF37' },
-    { name: 'Suspendidos', value: suspendidos,  color: '#9CA3AF' },
+    { name: 'Vendidos', value: vendidos, color: '#D4AF37' },
+    { name: 'Suspendidos', value: suspendidos, color: '#9CA3AF' },
   ];
 
   // 2. Captaciones y citas para el período seleccionado
@@ -1297,11 +1350,11 @@ export default function Estadisticas() {
     const alias = u.nombre.split(' ')[0] + ' ' + (u.nombre.split(' ')[1]?.[0] + '.' || '');
     return alias === filtroAsesor;
   });
-  
-  const citasAsesor = asesorSeleccionado 
-    ? citasPeriodo.filter(a => a.asesores.some(ase => normalize(ase) === normalize(asesorSeleccionado.nombre))).length 
+
+  const citasAsesor = asesorSeleccionado
+    ? citasPeriodo.filter(a => a.asesores.some(ase => normalize(ase) === normalize(asesorSeleccionado.nombre))).length
     : 0;
-  
+
   const ventasAsesor = asesorSeleccionado
     ? propiedadesBase.filter(p => p.status === 'Vendida' && normalize(p.vendidoPor || p.captador) === normalize(asesorSeleccionado.nombre)).length
     : 0;
@@ -1347,7 +1400,7 @@ export default function Estadisticas() {
   }));
 
   const sobrePrecio = priceAnalysis.filter(p => p.clasif === 'sobre');
-  const bajoPrecio  = priceAnalysis.filter(p => p.clasif === 'bajo');
+  const bajoPrecio = priceAnalysis.filter(p => p.clasif === 'bajo');
   const precioJusto = priceAnalysis.filter(p => p.clasif === 'justo');
 
   // 6. Precio promedio por tipo
@@ -1437,13 +1490,13 @@ export default function Estadisticas() {
   const colorMap: Record<string, string> = {
     amber: 'bg-amber-50 border-amber-200 text-amber-700',
     green: 'bg-green-50 border-green-200 text-green-700',
-    blue:  'bg-blue-50 border-blue-200 text-blue-700',
-    red:   'bg-red-50 border-red-200 text-red-700',
-    gray:  'bg-gray-50 border-gray-200 text-gray-600',
+    blue: 'bg-blue-50 border-blue-200 text-blue-700',
+    red: 'bg-red-50 border-red-200 text-red-700',
+    gray: 'bg-gray-50 border-gray-200 text-gray-600',
   };
   const iconColorMap: Record<string, string> = {
     amber: 'text-amber-500', green: 'text-green-500',
-    blue: 'text-blue-500',  red: 'text-red-500', gray: 'text-gray-400',
+    blue: 'text-blue-500', red: 'text-red-500', gray: 'text-gray-400',
   };
 
   const handleRunExport = async () => {
@@ -1589,11 +1642,10 @@ export default function Estadisticas() {
           <button
             type="button"
             onClick={() => setModoAlcance('mes')}
-            className={`py-1.5 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 ${
-              modoAlcance === 'mes'
+            className={`py-1.5 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 ${modoAlcance === 'mes'
                 ? 'bg-white text-vinotinto shadow-xs'
                 : 'text-gray-500 hover:text-gray-800'
-            }`}
+              }`}
           >
             <Calendar size={13} />
             <span className="truncate">Actividad de {mesCapitalizado}</span>
@@ -1601,11 +1653,10 @@ export default function Estadisticas() {
           <button
             type="button"
             onClick={() => setModoAlcance('acumulado')}
-            className={`py-1.5 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 ${
-              modoAlcance === 'acumulado'
+            className={`py-1.5 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 ${modoAlcance === 'acumulado'
                 ? 'bg-white text-vinotinto shadow-xs'
                 : 'text-gray-500 hover:text-gray-800'
-            }`}
+              }`}
           >
             <Briefcase size={13} />
             <span className="truncate">Cartera Acumulada</span>
@@ -1691,9 +1742,9 @@ export default function Estadisticas() {
         {/* ── KPI MINI CARDS ──────────────────────────────────────────────── */}
         <div className="grid grid-cols-3 gap-3">
           {[
-            { icon: <CheckCircle size={20} className="text-vinotinto" />, value: citasConcretadas,  label: `Citas Concretadas\n${modoAlcance === 'mes' ? mesCapitalizado : 'Total'}` },
-            { icon: <Home        size={20} className="text-dorado-dark" />,value: nuevasCaptaciones, label: `Captaciones\n${modoAlcance === 'mes' ? mesCapitalizado : 'Período'}` },
-            { icon: <Users       size={20} className="text-blue-500" />,   value: allUsers.length,   label: 'Asesores\nActivos' },
+            { icon: <CheckCircle size={20} className="text-vinotinto" />, value: citasConcretadas, label: `Citas Concretadas\n${modoAlcance === 'mes' ? mesCapitalizado : 'Total'}` },
+            { icon: <Home size={20} className="text-dorado-dark" />, value: nuevasCaptaciones, label: `Captaciones\n${modoAlcance === 'mes' ? mesCapitalizado : 'Período'}` },
+            { icon: <Users size={20} className="text-blue-500" />, value: allUsers.length, label: 'Asesores\nActivos' },
           ].map((k, i) => (
             <div key={i} className="bg-white p-3 rounded-2xl border border-gray-100 shadow-sm flex flex-col items-center text-center gap-1">
               {k.icon}
@@ -1712,8 +1763,8 @@ export default function Estadisticas() {
             </span>
           </div>
           <p className="text-xs text-gray-400 mb-4">
-            {poolPrecios.length > 0 
-              ? `${poolPrecios.length} inmueble(s) analizado(s)` 
+            {poolPrecios.length > 0
+              ? `${poolPrecios.length} inmueble(s) analizado(s)`
               : 'Sin inmuebles registrados en este período'}
           </p>
 
@@ -1722,8 +1773,8 @@ export default function Estadisticas() {
               <div className="grid grid-cols-3 gap-3">
                 {[
                   { label: 'Precio Promedio', value: `$${fmt(precioPromedio)}`, sub: 'USD', color: 'text-vinotinto' },
-                  { label: 'Precio Mínimo',   value: `$${fmt(precioMin)}`,      sub: 'USD', color: 'text-green-600' },
-                  { label: 'Precio Máximo',   value: `$${fmt(precioMax)}`,      sub: 'USD', color: 'text-amber-600' },
+                  { label: 'Precio Mínimo', value: `$${fmt(precioMin)}`, sub: 'USD', color: 'text-green-600' },
+                  { label: 'Precio Máximo', value: `$${fmt(precioMax)}`, sub: 'USD', color: 'text-amber-600' },
                 ].map(c => (
                   <div key={c.label} className="bg-gray-50 rounded-xl p-3 text-center">
                     <p className="text-[9px] text-gray-400 font-bold uppercase tracking-wider mb-1">{c.label}</p>
@@ -1774,9 +1825,9 @@ export default function Estadisticas() {
               {/* Resumen 3 chips */}
               <div className="grid grid-cols-3 gap-2 mb-4">
                 {[
-                  { label: 'Sobre precio',   count: sobrePrecio.length,  bg: 'bg-amber-100',  text: 'text-amber-700',  dot: 'bg-amber-400' },
-                  { label: 'Precio justo',   count: precioJusto.length,  bg: 'bg-green-100',  text: 'text-green-700',  dot: 'bg-green-500' },
-                  { label: 'Bajo precio',    count: bajoPrecio.length,   bg: 'bg-blue-100',   text: 'text-blue-700',   dot: 'bg-blue-400'  },
+                  { label: 'Sobre precio', count: sobrePrecio.length, bg: 'bg-amber-100', text: 'text-amber-700', dot: 'bg-amber-400' },
+                  { label: 'Precio justo', count: precioJusto.length, bg: 'bg-green-100', text: 'text-green-700', dot: 'bg-green-500' },
+                  { label: 'Bajo precio', count: bajoPrecio.length, bg: 'bg-blue-100', text: 'text-blue-700', dot: 'bg-blue-400' },
                 ].map(c => (
                   <div key={c.label} className={`${c.bg} rounded-xl p-3 text-center`}>
                     <p className={`text-2xl font-extrabold ${c.text}`}>{c.count}</p>
@@ -1800,7 +1851,7 @@ export default function Estadisticas() {
                         </div>
                         <div className="text-right shrink-0">
                           <p className="text-xs font-extrabold text-amber-600">${fmt(p.ppm2)}/m²</p>
-                          <p className="text-[9px] text-amber-400">+{Math.round((p.ppm2/avgPpm2-1)*100)}% vs promedio</p>
+                          <p className="text-[9px] text-amber-400">+{Math.round((p.ppm2 / avgPpm2 - 1) * 100)}% vs promedio</p>
                         </div>
                       </div>
                     ))}
@@ -1823,7 +1874,7 @@ export default function Estadisticas() {
                         </div>
                         <div className="text-right shrink-0">
                           <p className="text-xs font-extrabold text-blue-600">${fmt(p.ppm2)}/m²</p>
-                          <p className="text-[9px] text-blue-400">{Math.round((1-p.ppm2/avgPpm2)*100)}% bajo promedio</p>
+                          <p className="text-[9px] text-blue-400">{Math.round((1 - p.ppm2 / avgPpm2) * 100)}% bajo promedio</p>
                         </div>
                       </div>
                     ))}
@@ -1849,7 +1900,7 @@ export default function Estadisticas() {
           <p className="text-xs text-gray-400 mb-4">Precio promedio en USD</p>
           {TIPO_DATA.length > 0 ? (
             <ResponsiveContainer width="100%" height={Math.max(140, TIPO_DATA.length * 38)}>
-              <BarChart data={TIPO_DATA} layout="vertical" barSize={18} margin={{ top:0, right:60, left:0, bottom:0 }}>
+              <BarChart data={TIPO_DATA} layout="vertical" barSize={18} margin={{ top: 0, right: 60, left: 0, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#F3F4F6" horizontal={false} />
                 <XAxis type="number" hide />
                 <YAxis
@@ -1863,8 +1914,10 @@ export default function Estadisticas() {
                   cursor={{ fill: '#F9FAFB', radius: 4 }}
                 />
                 <Bar dataKey="promedio" fill="#800020" radius={[0, 8, 8, 0]}
-                  label={{ position: 'right', fontSize: 10, fontWeight: 700, fill: '#800020',
-                    formatter: (v: number) => `$${fmt(v)}` }}
+                  label={{
+                    position: 'right', fontSize: 10, fontWeight: 700, fill: '#800020',
+                    formatter: (v: number) => `$${fmt(v)}`
+                  }}
                 />
               </BarChart>
             </ResponsiveContainer>
@@ -2023,8 +2076,8 @@ export default function Estadisticas() {
                 Inmuebles Captados en {mesCapitalizado}
               </h2>
               <p className="text-xs text-gray-400">
-                {propiedadesPeriodo.length === 1 
-                  ? '1 inmueble registrado en este mes' 
+                {propiedadesPeriodo.length === 1
+                  ? '1 inmueble registrado en este mes'
                   : `${propiedadesPeriodo.length} inmuebles registrados en este mes`}
               </p>
             </div>
@@ -2056,15 +2109,14 @@ export default function Estadisticas() {
                     )}
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5 mb-0.5">
-                        <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
-                          p.status === 'Activa'
+                        <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${p.status === 'Activa'
                             ? 'bg-emerald-100 text-emerald-800'
                             : p.status === 'Alquilada'
-                            ? 'bg-purple-100 text-purple-800'
-                            : p.status === 'Vendida'
-                            ? 'bg-amber-100 text-amber-800'
-                            : 'bg-gray-200 text-gray-700'
-                        }`}>
+                              ? 'bg-purple-100 text-purple-800'
+                              : p.status === 'Vendida'
+                                ? 'bg-amber-100 text-amber-800'
+                                : 'bg-gray-200 text-gray-700'
+                          }`}>
                           {p.status === 'Alquilada' ? `Alquilado (${p.plazoAlquiler || '1 año'})` : (p.status || 'Activa')}
                         </span>
                         <span className="text-[10px] text-gray-400 font-semibold truncate">
@@ -2135,8 +2187,8 @@ export default function Estadisticas() {
                 Citas y Visitas de {mesCapitalizado}
               </h2>
               <p className="text-xs text-gray-400">
-                {citasPeriodo.length === 1 
-                  ? '1 cita agendada en este mes' 
+                {citasPeriodo.length === 1
+                  ? '1 cita agendada en este mes'
                   : `${citasPeriodo.length} citas agendadas en este mes`}
               </p>
             </div>
@@ -2154,13 +2206,12 @@ export default function Estadisticas() {
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 mb-1">
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
-                        c.estado === 'Completada'
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${c.estado === 'Completada'
                           ? 'bg-emerald-100 text-emerald-800'
                           : c.estado === 'Cancelada'
-                          ? 'bg-rose-100 text-rose-800'
-                          : 'bg-blue-100 text-blue-800'
-                      }`}>
+                            ? 'bg-rose-100 text-rose-800'
+                            : 'bg-blue-100 text-blue-800'
+                        }`}>
                         {c.estado || 'Pendiente'}
                       </span>
                       <span className="text-xs font-bold text-gray-800 truncate">
@@ -2235,236 +2286,234 @@ export default function Estadisticas() {
 
       {/* MODAL DE EXPORTACIÓN DE KPIS */}
       <AnimatePresence>
-      {isExportModalOpen && (
-        <div className="modal-overlay fixed inset-0 z-[70] flex items-center justify-center bg-black/60 backdrop-blur-sm">
-          <motion.div
-            initial={{ opacity: 0, y: 20, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 10, scale: 0.96 }}
-            transition={{ type: "spring", damping: 25, stiffness: 300 }}
-            className="modal-container bg-white w-full max-w-lg rounded-3xl p-5 sm:p-6 shadow-2xl overflow-y-auto"
-          >
-            {/* Modal Header */}
-            <div className="flex justify-between items-start mb-5">
-              <div className="flex items-center gap-2.5">
-                <div className="p-2.5 bg-vinotinto/10 text-vinotinto rounded-2xl">
-                  <FileText size={22} />
-                </div>
-                <div>
-                  <h2 className="text-lg font-bold text-gray-800 leading-tight">Exportar Informe de Rendimiento</h2>
-                  <p className="text-xs text-gray-400 mt-0.5">Expediente oficial en PDF · {mesCapitalizado}</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsExportModalOpen(false)}
-                className="p-2 bg-gray-100 rounded-full text-gray-500 hover:bg-gray-200 transition"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <div className="space-y-4">
-              {/* Selector de Alcance: Global vs Asesor */}
-              <div>
-                <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2">
-                  Tipo de Informe
-                </label>
-                <div className="grid grid-cols-2 gap-2 bg-gray-100 p-1 rounded-2xl">
-                  <button
-                    type="button"
-                    onClick={() => setExportScope('global')}
-                    className={`py-2 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 ${
-                      exportScope === 'global'
-                        ? 'bg-white text-vinotinto shadow-sm'
-                        : 'text-gray-500 hover:text-gray-800'
-                    }`}
-                  >
-                    🏢 Agencia Global
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setExportScope('asesor');
-                      if (!exportSelectedAdvisor && allUsers.length > 0) {
-                        setExportSelectedAdvisor(asesorSeleccionado?.nombre || allUsers[0]?.nombre || '');
-                      }
-                    }}
-                    className={`py-2 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 ${
-                      exportScope === 'asesor'
-                        ? 'bg-white text-vinotinto shadow-sm'
-                        : 'text-gray-500 hover:text-gray-800'
-                    }`}
-                  >
-                    👤 Por Asesor
-                  </button>
-                </div>
-              </div>
-
-              {/* MODO GLOBAL: Opciones de Secciones */}
-              {exportScope === 'global' && (
-                <div className="space-y-3">
-                  <div className="p-3.5 bg-vinotinto/5 border border-vinotinto/10 rounded-2xl">
-                    <p className="text-xs font-bold text-vinotinto mb-1">Informe Completo de la Red</p>
-                    <p className="text-[11px] text-gray-600 leading-relaxed">
-                      Genera un informe ejecutivo consolidado con las métricas de cartera, captaciones del mes, actividad de los asesores y análisis de mercado.
-                    </p>
+        {isExportModalOpen && (
+          <div className="modal-overlay fixed inset-0 z-[70] flex items-center justify-center bg-black/60 backdrop-blur-sm">
+            <motion.div
+              initial={{ opacity: 0, y: 20, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 10, scale: 0.96 }}
+              transition={{ type: "spring", damping: 25, stiffness: 300 }}
+              className="modal-container bg-white w-full max-w-lg rounded-3xl p-5 sm:p-6 shadow-2xl overflow-y-auto"
+            >
+              {/* Modal Header */}
+              <div className="flex justify-between items-start mb-5">
+                <div className="flex items-center gap-2.5">
+                  <div className="p-2.5 bg-vinotinto/10 text-vinotinto rounded-2xl">
+                    <FileText size={22} />
                   </div>
-
                   <div>
-                    <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2">
-                      Secciones a Incluir
-                    </label>
-                    <div className="space-y-2">
-                      <label className="flex items-center gap-2.5 p-2.5 bg-gray-50 hover:bg-gray-100/80 rounded-xl cursor-pointer transition border border-gray-100">
-                        <input
-                          type="checkbox"
-                          checked={includeAdvisorTable}
-                          onChange={e => setIncludeAdvisorTable(e.target.checked)}
-                          className="rounded text-vinotinto focus:ring-vinotinto w-4 h-4"
-                        />
-                        <div className="flex-1">
-                          <p className="text-xs font-bold text-gray-800">Tabla de Desempeño por Asesor</p>
-                          <p className="text-[10px] text-gray-400">Captaciones del mes, cartera total, ventas y citas atendidas</p>
-                        </div>
-                      </label>
-
-                      <label className="flex items-center gap-2.5 p-2.5 bg-gray-50 hover:bg-gray-100/80 rounded-xl cursor-pointer transition border border-gray-100">
-                        <input
-                          type="checkbox"
-                          checked={includeCaptacionesList}
-                          onChange={e => setIncludeCaptacionesList(e.target.checked)}
-                          className="rounded text-vinotinto focus:ring-vinotinto w-4 h-4"
-                        />
-                        <div className="flex-1">
-                          <p className="text-xs font-bold text-gray-800">Detalle de Captaciones del Mes ({nuevasCaptaciones})</p>
-                          <p className="text-[10px] text-gray-400">Listado de inmuebles ingresados este mes con captador y precio</p>
-                        </div>
-                      </label>
-
-                      <label className="flex items-center gap-2.5 p-2.5 bg-gray-50 hover:bg-gray-100/80 rounded-xl cursor-pointer transition border border-gray-100">
-                        <input
-                          type="checkbox"
-                          checked={includePriceAnalysis}
-                          onChange={e => setIncludePriceAnalysis(e.target.checked)}
-                          className="rounded text-vinotinto focus:ring-vinotinto w-4 h-4"
-                        />
-                        <div className="flex-1">
-                          <p className="text-xs font-bold text-gray-800">Análisis de Precios de Mercado</p>
-                          <p className="text-[10px] text-gray-400">Inmuebles sobre precio, oportunidades y promedios por tipo</p>
-                        </div>
-                      </label>
-
-                      <label className="flex items-center gap-2.5 p-2.5 bg-gray-50 hover:bg-gray-100/80 rounded-xl cursor-pointer transition border border-gray-100">
-                        <input
-                          type="checkbox"
-                          checked={includeRecommendations}
-                          onChange={e => setIncludeRecommendations(e.target.checked)}
-                          className="rounded text-vinotinto focus:ring-vinotinto w-4 h-4"
-                        />
-                        <div className="flex-1">
-                          <p className="text-xs font-bold text-gray-800">Recomendaciones Estratégicas y Marketing</p>
-                          <p className="text-[10px] text-gray-400">Diagnóstico comercial y sugerencias operativas del sistema</p>
-                        </div>
-                      </label>
-                    </div>
+                    <h2 className="text-lg font-bold text-gray-800 leading-tight">Exportar Informe de Rendimiento</h2>
+                    <p className="text-xs text-gray-400 mt-0.5">Expediente oficial en PDF · {mesCapitalizado}</p>
                   </div>
                 </div>
-              )}
-
-              {/* MODO ASESOR: Selección de Asesor y Vista Previa */}
-              {exportScope === 'asesor' && (
-                <div className="space-y-3">
-                  <div>
-                    <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
-                      Selecciona el Asesor
-                    </label>
-                    <select
-                      value={exportSelectedAdvisor || allUsers[0]?.nombre || ''}
-                      onChange={e => setExportSelectedAdvisor(e.target.value)}
-                      className="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold text-gray-800 outline-none focus:ring-2 focus:ring-vinotinto/40 focus:border-vinotinto cursor-pointer"
-                    >
-                      {allUsers.map(u => (
-                        <option key={u.id} value={u.nombre}>
-                          {u.nombre} ({u.rol})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {/* Vista Previa del Asesor Seleccionado */}
-                  {(() => {
-                    const targetName = exportSelectedAdvisor || allUsers[0]?.nombre || '';
-                    const targetUser = allUsers.find(u => normalize(u.nombre) === normalize(targetName)) || allUsers[0];
-                    if (!targetUser) return null;
-
-                    const propsAsesor = properties.filter(p => normalize(p.captador) === normalize(targetUser.nombre));
-                    const propsMes = propsAsesor.filter(p => isSelectedPeriod(p.createdAt || p.created_at));
-                    const ventas = properties.filter(p => p.status === 'Vendida' && normalize(p.captador) === normalize(targetUser.nombre));
-                    const citas = appointments.filter(a => a.asesores && a.asesores.some((ase: string) => normalize(ase) === normalize(targetUser.nombre)));
-
-                    return (
-                      <div className="p-4 bg-vinotinto/5 border border-vinotinto/10 rounded-2xl space-y-2.5">
-                        <div className="flex justify-between items-center">
-                          <div>
-                            <p className="font-bold text-gray-800 text-sm">{targetUser.nombre}</p>
-                            <p className="text-[10px] text-gray-500">{targetUser.email || 'Sin correo'}</p>
-                          </div>
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-vinotinto/10 text-vinotinto">
-                            {targetUser.rol}
-                          </span>
-                        </div>
-                        <div className="grid grid-cols-4 gap-2 text-center pt-2 border-t border-vinotinto/10">
-                          <div className="bg-white/80 p-2 rounded-xl">
-                            <p className="text-base font-extrabold text-vinotinto">{propsMes.length}</p>
-                            <p className="text-[9px] font-bold text-gray-400 uppercase">Capt. Mes</p>
-                          </div>
-                          <div className="bg-white/80 p-2 rounded-xl">
-                            <p className="text-base font-extrabold text-gray-800">{propsAsesor.length}</p>
-                            <p className="text-[9px] font-bold text-gray-400 uppercase">Cartera</p>
-                          </div>
-                          <div className="bg-white/80 p-2 rounded-xl">
-                            <p className="text-base font-extrabold text-green-600">{ventas.length}</p>
-                            <p className="text-[9px] font-bold text-gray-400 uppercase">Ventas</p>
-                          </div>
-                          <div className="bg-white/80 p-2 rounded-xl">
-                            <p className="text-base font-extrabold text-blue-600">{citas.length}</p>
-                            <p className="text-[9px] font-bold text-gray-400 uppercase">Citas</p>
-                          </div>
-                        </div>
-                        <p className="text-[10px] text-gray-500 text-center italic pt-1">
-                          El reporte incluirá la ficha técnica, inventario completo captado y citas de este asesor.
-                        </p>
-                      </div>
-                    );
-                  })()}
-                </div>
-              )}
-
-              {/* Botones de Acción */}
-              <div className="flex flex-col-reverse sm:flex-row gap-2.5 sm:gap-3 pt-3">
                 <button
                   type="button"
                   onClick={() => setIsExportModalOpen(false)}
-                  disabled={isExporting}
-                  className="w-full sm:w-1/2 py-3 bg-gray-100 text-gray-700 rounded-xl font-bold hover:bg-gray-200 transition text-sm disabled:opacity-50 text-center"
+                  className="p-2 bg-gray-100 rounded-full text-gray-500 hover:bg-gray-200 transition"
                 >
-                  Cancelar
-                </button>
-                <button
-                  type="button"
-                  onClick={handleRunExport}
-                  disabled={isExporting}
-                  className="w-full sm:w-1/2 py-3 bg-gradient-to-r from-vinotinto to-vinotinto-light text-white rounded-xl font-bold shadow-lg shadow-vinotinto/20 transition-all text-sm flex items-center justify-center gap-2 hover:opacity-95 active:scale-95 disabled:opacity-50 text-center"
-                >
-                  <Download size={15} />
-                  {isExporting ? 'Generando PDF...' : 'Descargar PDF'}
+                  <X size={18} />
                 </button>
               </div>
-            </div>
-          </motion.div>
-        </div>
-      )}
+
+              <div className="space-y-4">
+                {/* Selector de Alcance: Global vs Asesor */}
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2">
+                    Tipo de Informe
+                  </label>
+                  <div className="grid grid-cols-2 gap-2 bg-gray-100 p-1 rounded-2xl">
+                    <button
+                      type="button"
+                      onClick={() => setExportScope('global')}
+                      className={`py-2 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 ${exportScope === 'global'
+                          ? 'bg-white text-vinotinto shadow-sm'
+                          : 'text-gray-500 hover:text-gray-800'
+                        }`}
+                    >
+                      🏢 Agencia Global
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setExportScope('asesor');
+                        if (!exportSelectedAdvisor && allUsers.length > 0) {
+                          setExportSelectedAdvisor(asesorSeleccionado?.nombre || allUsers[0]?.nombre || '');
+                        }
+                      }}
+                      className={`py-2 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 ${exportScope === 'asesor'
+                          ? 'bg-white text-vinotinto shadow-sm'
+                          : 'text-gray-500 hover:text-gray-800'
+                        }`}
+                    >
+                      👤 Por Asesor
+                    </button>
+                  </div>
+                </div>
+
+                {/* MODO GLOBAL: Opciones de Secciones */}
+                {exportScope === 'global' && (
+                  <div className="space-y-3">
+                    <div className="p-3.5 bg-vinotinto/5 border border-vinotinto/10 rounded-2xl">
+                      <p className="text-xs font-bold text-vinotinto mb-1">Informe Completo de la Red</p>
+                      <p className="text-[11px] text-gray-600 leading-relaxed">
+                        Genera un informe ejecutivo consolidado con las métricas de cartera, captaciones del mes, actividad de los asesores y análisis de mercado.
+                      </p>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2">
+                        Secciones a Incluir
+                      </label>
+                      <div className="space-y-2">
+                        <label className="flex items-center gap-2.5 p-2.5 bg-gray-50 hover:bg-gray-100/80 rounded-xl cursor-pointer transition border border-gray-100">
+                          <input
+                            type="checkbox"
+                            checked={includeAdvisorTable}
+                            onChange={e => setIncludeAdvisorTable(e.target.checked)}
+                            className="rounded text-vinotinto focus:ring-vinotinto w-4 h-4"
+                          />
+                          <div className="flex-1">
+                            <p className="text-xs font-bold text-gray-800">Tabla de Desempeño por Asesor</p>
+                            <p className="text-[10px] text-gray-400">Captaciones del mes, cartera total, ventas y citas atendidas</p>
+                          </div>
+                        </label>
+
+                        <label className="flex items-center gap-2.5 p-2.5 bg-gray-50 hover:bg-gray-100/80 rounded-xl cursor-pointer transition border border-gray-100">
+                          <input
+                            type="checkbox"
+                            checked={includeCaptacionesList}
+                            onChange={e => setIncludeCaptacionesList(e.target.checked)}
+                            className="rounded text-vinotinto focus:ring-vinotinto w-4 h-4"
+                          />
+                          <div className="flex-1">
+                            <p className="text-xs font-bold text-gray-800">Detalle de Captaciones del Mes ({nuevasCaptaciones})</p>
+                            <p className="text-[10px] text-gray-400">Listado de inmuebles ingresados este mes con captador y precio</p>
+                          </div>
+                        </label>
+
+                        <label className="flex items-center gap-2.5 p-2.5 bg-gray-50 hover:bg-gray-100/80 rounded-xl cursor-pointer transition border border-gray-100">
+                          <input
+                            type="checkbox"
+                            checked={includePriceAnalysis}
+                            onChange={e => setIncludePriceAnalysis(e.target.checked)}
+                            className="rounded text-vinotinto focus:ring-vinotinto w-4 h-4"
+                          />
+                          <div className="flex-1">
+                            <p className="text-xs font-bold text-gray-800">Análisis de Precios de Mercado</p>
+                            <p className="text-[10px] text-gray-400">Inmuebles sobre precio, oportunidades y promedios por tipo</p>
+                          </div>
+                        </label>
+
+                        <label className="flex items-center gap-2.5 p-2.5 bg-gray-50 hover:bg-gray-100/80 rounded-xl cursor-pointer transition border border-gray-100">
+                          <input
+                            type="checkbox"
+                            checked={includeRecommendations}
+                            onChange={e => setIncludeRecommendations(e.target.checked)}
+                            className="rounded text-vinotinto focus:ring-vinotinto w-4 h-4"
+                          />
+                          <div className="flex-1">
+                            <p className="text-xs font-bold text-gray-800">Recomendaciones Estratégicas y Marketing</p>
+                            <p className="text-[10px] text-gray-400">Diagnóstico comercial y sugerencias operativas del sistema</p>
+                          </div>
+                        </label>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* MODO ASESOR: Selección de Asesor y Vista Previa */}
+                {exportScope === 'asesor' && (
+                  <div className="space-y-3">
+                    <div>
+                      <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
+                        Selecciona el Asesor
+                      </label>
+                      <select
+                        value={exportSelectedAdvisor || allUsers[0]?.nombre || ''}
+                        onChange={e => setExportSelectedAdvisor(e.target.value)}
+                        className="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold text-gray-800 outline-none focus:ring-2 focus:ring-vinotinto/40 focus:border-vinotinto cursor-pointer"
+                      >
+                        {allUsers.map(u => (
+                          <option key={u.id} value={u.nombre}>
+                            {u.nombre} ({u.rol})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {/* Vista Previa del Asesor Seleccionado */}
+                    {(() => {
+                      const targetName = exportSelectedAdvisor || allUsers[0]?.nombre || '';
+                      const targetUser = allUsers.find(u => normalize(u.nombre) === normalize(targetName)) || allUsers[0];
+                      if (!targetUser) return null;
+
+                      const propsAsesor = properties.filter(p => normalize(p.captador) === normalize(targetUser.nombre));
+                      const propsMes = propsAsesor.filter(p => isSelectedPeriod(p.createdAt || p.created_at));
+                      const ventas = properties.filter(p => p.status === 'Vendida' && normalize(p.captador) === normalize(targetUser.nombre));
+                      const citas = appointments.filter(a => a.asesores && a.asesores.some((ase: string) => normalize(ase) === normalize(targetUser.nombre)));
+
+                      return (
+                        <div className="p-4 bg-vinotinto/5 border border-vinotinto/10 rounded-2xl space-y-2.5">
+                          <div className="flex justify-between items-center">
+                            <div>
+                              <p className="font-bold text-gray-800 text-sm">{targetUser.nombre}</p>
+                              <p className="text-[10px] text-gray-500">{targetUser.email || 'Sin correo'}</p>
+                            </div>
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-vinotinto/10 text-vinotinto">
+                              {targetUser.rol}
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-4 gap-2 text-center pt-2 border-t border-vinotinto/10">
+                            <div className="bg-white/80 p-2 rounded-xl">
+                              <p className="text-base font-extrabold text-vinotinto">{propsMes.length}</p>
+                              <p className="text-[9px] font-bold text-gray-400 uppercase">Capt. Mes</p>
+                            </div>
+                            <div className="bg-white/80 p-2 rounded-xl">
+                              <p className="text-base font-extrabold text-gray-800">{propsAsesor.length}</p>
+                              <p className="text-[9px] font-bold text-gray-400 uppercase">Cartera</p>
+                            </div>
+                            <div className="bg-white/80 p-2 rounded-xl">
+                              <p className="text-base font-extrabold text-green-600">{ventas.length}</p>
+                              <p className="text-[9px] font-bold text-gray-400 uppercase">Ventas</p>
+                            </div>
+                            <div className="bg-white/80 p-2 rounded-xl">
+                              <p className="text-base font-extrabold text-blue-600">{citas.length}</p>
+                              <p className="text-[9px] font-bold text-gray-400 uppercase">Citas</p>
+                            </div>
+                          </div>
+                          <p className="text-[10px] text-gray-500 text-center italic pt-1">
+                            El reporte incluirá la ficha técnica, inventario completo captado y citas de este asesor.
+                          </p>
+                        </div>
+                      );
+                    })()}
+                  </div>
+                )}
+
+                {/* Botones de Acción */}
+                <div className="flex flex-col-reverse sm:flex-row gap-2.5 sm:gap-3 pt-3">
+                  <button
+                    type="button"
+                    onClick={() => setIsExportModalOpen(false)}
+                    disabled={isExporting}
+                    className="w-full sm:w-1/2 py-3 bg-gray-100 text-gray-700 rounded-xl font-bold hover:bg-gray-200 transition text-sm disabled:opacity-50 text-center"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleRunExport}
+                    disabled={isExporting}
+                    className="w-full sm:w-1/2 py-3 bg-gradient-to-r from-vinotinto to-vinotinto-light text-white rounded-xl font-bold shadow-lg shadow-vinotinto/20 transition-all text-sm flex items-center justify-center gap-2 hover:opacity-95 active:scale-95 disabled:opacity-50 text-center"
+                  >
+                    <Download size={15} />
+                    {isExporting ? 'Generando PDF...' : 'Descargar PDF'}
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          </div>
+        )}
       </AnimatePresence>
     </div>
   );

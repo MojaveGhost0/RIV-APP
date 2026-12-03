@@ -338,77 +338,78 @@ flowchart TD
       </div>
       <div class="diagram-box" id="diag-5">
         <pre class="mermaid">
+%%{init: {'er': {'diagramPadding': 8, 'layoutDirection': 'TB', 'minEntityWidth': 75, 'minEntityHeight': 40, 'entityPadding': 6, 'fontSize': 11}, 'themeVariables': {'fontSize': '11px'}}}%%
 erDiagram
     USERS {
-        TEXT id PK "Identificador unico (usr-001)"
-        TEXT username UK "Usuario de acceso unico"
-        TEXT password "Hash bcrypt (pgcrypto)"
-        TEXT nombre "Nombre completo del asesor o admin"
-        TEXT email "Correo electronico para alertas"
-        TEXT rol "CHECK (ADMIN, ASESOR)"
-        TEXT telefono "Telefono oficial de contacto"
-        BOOLEAN is_active "Estado activo o suspendido"
-        TIMESTAMPTZ created_at "Fecha de registro"
+        TEXT id PK "ID unico (usr-001)"
+        TEXT username UK "Usuario de acceso"
+        TEXT password "Hash bcrypt"
+        TEXT nombre "Nombre completo"
+        TEXT email "Correo alertas"
+        TEXT rol "ADMIN | ASESOR"
+        TEXT telefono "Telefono oficial"
+        BOOLEAN is_active "Activo/Inactivo"
+        TIMESTAMPTZ created_at "Fecha registro"
     }
 
     PROPERTIES {
         UUID id PK "gen_random_uuid()"
-        TEXT codigo UK "Codigo correlativo unico (RIV-001)"
-        TEXT title "Titulo comercial del inmueble"
-        NUMERIC price "Precio en USD (CHECK >= 0)"
-        TEXT location "Ubicacion y Municipio en Margarita"
+        TEXT codigo UK "Codigo fijo RIV-XXX"
+        TEXT title "Titulo inmueble"
+        NUMERIC price "Precio USD (>=0)"
+        TEXT location "Ubicacion Margarita"
         INTEGER beds "Habitaciones"
         INTEGER baths "Banos"
-        NUMERIC sqm "Area total en m2"
-        TEXT description "Descripcion comercial"
-        TEXT image "URL foto portada (Cloudinary)"
-        TEXT_ARRAY images "Galeria de fotos (Cloudinary)"
-        TEXT status "Activa, Reservada, Vendida, Suspendida"
-        TEXT captador FK "Asesor que capto (USERS.nombre)"
-        TEXT reservadoPor FK "Asesor que reservo (USERS.nombre)"
-        TEXT vendidoPor FK "Asesor que vendio (USERS.nombre)"
-        TIMESTAMPTZ fechaVenta "Fecha de reserva o cierre de venta"
-        TEXT_ARRAY amenities "Comodidades del inmueble"
-        TEXT propertyType "Apto, Casa, Townhouse, Terreno, etc."
-        TEXT propietarioNombre "Nombre del propietario (CRM)"
-        TEXT propietarioTelefono "Telefono del propietario"
-        TEXT formasNegociacion "Condiciones de negociacion"
-        TEXT metodosPago "Metodos de pago aceptados"
-        TEXT mapsUrl "URL ubicacion exacta Google Maps"
-        TEXT operacion "Modalidad: Venta o Alquiler Fijo"
-        TEXT plazoAlquiler "Plazo alquiler: 3 meses, 6 meses, 1 ano"
-        TEXT alquiladoPor FK "Asesor que alquilo (USERS.nombre)"
-        VECTOR_1536 embedding "Vector semantico de 1536 dimensiones (pgvector)"
-        TIMESTAMPTZ created_at "Fecha de captacion"
+        NUMERIC sqm "Area (m2)"
+        TEXT description "Descripcion"
+        TEXT image "Foto portada"
+        TEXT_ARRAY images "Galeria Cloudinary"
+        TEXT status "Activa|Alq|Res|Vend"
+        TEXT captador FK "USERS.nombre"
+        TEXT reservadoPor FK "Asesor reserva"
+        TEXT vendidoPor FK "Asesor venta"
+        TEXT alquiladoPor FK "Asesor alquiler"
+        TEXT operacion "Venta | Alquiler"
+        TEXT plazoAlquiler "3m | 6m | 1 ano"
+        TIMESTAMPTZ fechaVenta "Fecha cierre"
+        TEXT_ARRAY amenities "Comodidades"
+        TEXT propertyType "Tipo inmueble"
+        TEXT propietarioNombre "Propietario (CRM)"
+        TEXT propietarioTelefono "Tel propietario"
+        TEXT formasNegociacion "Negociacion"
+        TEXT metodosPago "Metodos pago"
+        TEXT mapsUrl "Google Maps"
+        VECTOR_1536 embedding "Vector IA 1536d"
+        TIMESTAMPTZ created_at "Fecha captacion"
     }
 
     APPOINTMENTS {
         UUID id PK "gen_random_uuid()"
-        TEXT tipo "Mostrar Propiedad, Captar, Firma, Oficina"
-        TEXT titulo "Asunto o inmueble de la cita"
-        TEXT cliente "Nombre del cliente"
-        DATE fecha "Fecha programada (Validacion mismo dia)"
-        TIME hora "Hora programada (HH:MM)"
-        TEXT_ARRAY asesores FK "Asesores asignados (USERS.nombre[])"
-        TEXT estado "Pendiente, Completada, Cancelada"
-        BOOLEAN reminder_sent "Control de recordatorio email (Cron)"
-        TIMESTAMPTZ created_at "Fecha de creacion"
+        TEXT tipo "Tipo de cita"
+        TEXT titulo "Asunto / Inmueble"
+        TEXT cliente "Cliente"
+        DATE fecha "Fecha (mismo dia)"
+        TIME hora "Hora (HH:MM)"
+        TEXT_ARRAY asesores FK "USERS.nombre[]"
+        TEXT estado "Pend|Comp|Canc"
+        BOOLEAN reminder_sent "Recordatorio email"
+        TIMESTAMPTZ created_at "Fecha creacion"
     }
 
     CRM_LOGS {
         UUID id PK "gen_random_uuid()"
-        TEXT cliente "Nombre del cliente o propietario"
-        TEXT asesor FK "Asesor responsable (USERS.nombre)"
-        TEXT tipo_interaccion "Llamada, WhatsApp, Visita, Captacion"
-        TEXT notas "Detalle e historial de seguimiento"
-        TIMESTAMPTZ created_at "Fecha de la interaccion"
+        TEXT cliente "Cliente/Propietario"
+        TEXT asesor FK "USERS.nombre"
+        TEXT tipo_interaccion "Llamada|Visita|Cap"
+        TEXT notas "Historial notas"
+        TIMESTAMPTZ created_at "Fecha registro"
     }
 
-    USERS ||--o{ PROPERTIES : "capta / reserva / vende"
-    USERS }o--o{ APPOINTMENTS : "asignado a (asesores[])"
-    USERS ||--o{ CRM_LOGS : "registra seguimiento"
-    PROPERTIES ||--o{ CRM_LOGS : "genera expediente propietario"
-    PROPERTIES ||--o{ APPOINTMENTS : "asociado a visitas y firmas"
+    USERS ||--o{ PROPERTIES : "gestiona"
+    USERS }o--o{ APPOINTMENTS : "asiste"
+    USERS ||--o{ CRM_LOGS : "registra"
+    PROPERTIES ||--o{ CRM_LOGS : "vincula"
+    PROPERTIES ||--o{ APPOINTMENTS : "agenda"
         </pre>
       </div>
     </div>
@@ -434,6 +435,17 @@ erDiagram
         nodeSpacing: 35,
         rankSpacing: 45,
         htmlLabels: true
+      },
+      er: {
+        diagramPadding: 8,
+        layoutDirection: 'TB',
+        minEntityWidth: 75,
+        minEntityHeight: 40,
+        entityPadding: 6,
+        stroke: '#800020',
+        fill: '#FFF1F4',
+        fontSize: 11,
+        useMaxWidth: true
       }
     });
 

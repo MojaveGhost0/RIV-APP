@@ -15,6 +15,7 @@ import { normalize } from '../lib/searchEngine';
 import Combobox, { type ComboboxOption } from '../components/Combobox';
 import BrandLogo from '../components/BrandLogo';
 import { formatPrice, fmt } from '../lib/currency';
+import { BRAND_RIF, BRAND_LOCATION, loadBrandLogoBase64 } from '../lib/brandConfig';
 
 // SEC-05: Sanitización preventiva de texto contra scripts o tags HTML maliciosos
 function sanitizeText(str: string): string {
@@ -132,7 +133,10 @@ async function exportClientPDF(
   clientProps: OwnerPropertyItem[],
   clientPhone: string | null
 ) {
-  const { default: jsPDF } = await import('jspdf');
+  const [logoData, { default: jsPDF }] = await Promise.all([
+    loadBrandLogoBase64(),
+    import('jspdf'),
+  ]);
   const pdf = new jsPDF({
     orientation: 'portrait',
     unit: 'mm',
@@ -154,54 +158,93 @@ async function exportClientPDF(
   let currentY = 14;
 
   const drawHeader = (isFirstPage: boolean) => {
-    // Barra superior vinotinto
+    // Barra superior vinotinto y acento dorado
     pdf.setFillColor(COLOR_PRIMARY[0], COLOR_PRIMARY[1], COLOR_PRIMARY[2]);
     pdf.rect(marginX, 10, contentWidth, 2.5, 'F');
+    pdf.setFillColor(COLOR_GOLD[0], COLOR_GOLD[1], COLOR_GOLD[2]);
+    pdf.rect(marginX, 12.5, 32, 0.8, 'F');
 
     if (isFirstPage) {
-      pdf.setFont('helvetica', 'bold');
-      pdf.setFontSize(15);
-      pdf.setTextColor(COLOR_PRIMARY[0], COLOR_PRIMARY[1], COLOR_PRIMARY[2]);
-      pdf.text('RIV MARGARITA PREMIER', marginX, 19);
+      let logoRenderedWidth = 0;
+      if (logoData) {
+        try {
+          const maxLogoH = 15.5;
+          const maxLogoW = 22;
+          const ratio = logoData.width / (logoData.height || 1);
+          let drawW = maxLogoH * ratio;
+          let drawH = maxLogoH;
+          if (drawW > maxLogoW) {
+            drawW = maxLogoW;
+            drawH = drawW / ratio;
+          }
+          const drawY = 14.8 + (maxLogoH - drawH) / 2;
+          pdf.addImage(logoData.dataUrl, 'PNG', marginX, drawY, drawW, drawH, undefined, 'FAST');
+          logoRenderedWidth = drawW + 3.5;
+        } catch (e) {
+          console.warn('Error al incrustar el logo en PDF de CRM:', e);
+        }
+      }
 
-      pdf.setFontSize(8.5);
+      const textX = marginX + logoRenderedWidth;
+
+      pdf.setFont('helvetica', 'bold');
+      pdf.setFontSize(12.5);
+      pdf.setTextColor(COLOR_PRIMARY[0], COLOR_PRIMARY[1], COLOR_PRIMARY[2]);
+      pdf.text('RIV MARGARITA PREMIER', textX, 19.2);
+
+      pdf.setFontSize(7.8);
       pdf.setTextColor(COLOR_GOLD[0], COLOR_GOLD[1], COLOR_GOLD[2]);
-      pdf.text('EXPEDIENTE INTEGRAL DE CLIENTE · CRM', marginX, 23.5);
+      pdf.text('EXPEDIENTE INTEGRAL DE CLIENTE · CRM', textX, 23.6);
 
       pdf.setFont('helvetica', 'normal');
-      pdf.setFontSize(8);
+      pdf.setFontSize(7.5);
       pdf.setTextColor(COLOR_DARK[0], COLOR_DARK[1], COLOR_DARK[2]);
-      pdf.text('RIF: J-11055496-2  |  Isla de Margarita, Venezuela', marginX, 27.5);
-
-      pdf.setFont('helvetica', 'normal');
-      pdf.setFontSize(8);
-      pdf.setTextColor(COLOR_MUTED[0], COLOR_MUTED[1], COLOR_MUTED[2]);
-      const dateStr = `Fecha: ${new Date().toLocaleDateString('es-VE', { year: 'numeric', month: 'long', day: 'numeric' })}`;
-      pdf.text(dateStr, pageWidth - marginX, 19, { align: 'right' });
-      pdf.text('Gestión Comercial Inmobiliaria', pageWidth - marginX, 23.5, { align: 'right' });
-      pdf.text('RIF: J-11055496-2', pageWidth - marginX, 27.5, { align: 'right' });
-
-      pdf.setDrawColor(COLOR_BORDER[0], COLOR_BORDER[1], COLOR_BORDER[2]);
-      pdf.setLineWidth(0.3);
-      pdf.line(marginX, 30.5, marginX + contentWidth, 30.5);
-
-      currentY = 34.5;
-    } else {
-      pdf.setFont('helvetica', 'bold');
-      pdf.setFontSize(9);
-      pdf.setTextColor(COLOR_PRIMARY[0], COLOR_PRIMARY[1], COLOR_PRIMARY[2]);
-      pdf.text(`RIV MARGARITA PREMIER · RIF: J-11055496-2 · Expediente: ${client.name}`, marginX, 18);
+      pdf.text(`RIF: ${BRAND_RIF}  |  ${BRAND_LOCATION}`, textX, 27.8);
 
       pdf.setFont('helvetica', 'normal');
       pdf.setFontSize(7.5);
       pdf.setTextColor(COLOR_MUTED[0], COLOR_MUTED[1], COLOR_MUTED[2]);
-      pdf.text(new Date().toLocaleDateString('es-VE'), pageWidth - marginX, 18, { align: 'right' });
+      const dateStr = `Fecha: ${new Date().toLocaleDateString('es-VE', { year: 'numeric', month: 'long', day: 'numeric' })}`;
+      pdf.text(dateStr, pageWidth - marginX, 19.2, { align: 'right' });
+      pdf.text('Gestión Comercial Inmobiliaria', pageWidth - marginX, 23.6, { align: 'right' });
+      pdf.text('Confidencial · CRM', pageWidth - marginX, 27.8, { align: 'right' });
 
       pdf.setDrawColor(COLOR_BORDER[0], COLOR_BORDER[1], COLOR_BORDER[2]);
       pdf.setLineWidth(0.3);
-      pdf.line(marginX, 21, marginX + contentWidth, 21);
+      pdf.line(marginX, 32, marginX + contentWidth, 32);
 
-      currentY = 25;
+      currentY = 36;
+    } else {
+      let miniLogoW = 0;
+      if (logoData) {
+        try {
+          const drawH = 6.5;
+          const ratio = logoData.width / (logoData.height || 1);
+          const drawW = Math.min(10, drawH * ratio);
+          pdf.addImage(logoData.dataUrl, 'PNG', marginX, 13.8, drawW, drawH, undefined, 'FAST');
+          miniLogoW = drawW + 2.5;
+        } catch {
+          // ignore
+        }
+      }
+
+      pdf.setFont('helvetica', 'bold');
+      pdf.setFontSize(8.2);
+      pdf.setTextColor(COLOR_PRIMARY[0], COLOR_PRIMARY[1], COLOR_PRIMARY[2]);
+      const headerLabel = `RIV MARGARITA PREMIER · RIF: ${BRAND_RIF} · ${client.name}`;
+      const safeHeaderLabel = headerLabel.length > 68 ? headerLabel.slice(0, 65) + '...' : headerLabel;
+      pdf.text(safeHeaderLabel, marginX + miniLogoW, 18.2);
+
+      pdf.setFont('helvetica', 'normal');
+      pdf.setFontSize(7.2);
+      pdf.setTextColor(COLOR_MUTED[0], COLOR_MUTED[1], COLOR_MUTED[2]);
+      pdf.text(new Date().toLocaleDateString('es-VE'), pageWidth - marginX, 18.2, { align: 'right' });
+
+      pdf.setDrawColor(COLOR_BORDER[0], COLOR_BORDER[1], COLOR_BORDER[2]);
+      pdf.setLineWidth(0.3);
+      pdf.line(marginX, 21.5, marginX + contentWidth, 21.5);
+
+      currentY = 26;
     }
   };
 
@@ -819,8 +862,8 @@ export default function CRMPage() {
                                         )}
                                         {prop.status && (
                                           <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full inline-block mt-0.5 border ${prop.status === 'Activa' ? 'bg-green-50 text-green-700 border-green-200'
-                                              : prop.status === 'Vendida' ? 'bg-gray-100 text-gray-600 border-gray-200'
-                                                : 'bg-amber-50 text-amber-700 border-amber-200'
+                                            : prop.status === 'Vendida' ? 'bg-gray-100 text-gray-600 border-gray-200'
+                                              : 'bg-amber-50 text-amber-700 border-amber-200'
                                             }`}>
                                             {prop.status}
                                           </span>
@@ -872,8 +915,8 @@ export default function CRMPage() {
                                     <div className="flex justify-between items-start mb-1 gap-2">
                                       <div className="flex items-center gap-2 flex-wrap">
                                         <span className={`text-xs font-bold px-2 py-0.5 rounded shadow-sm border inline-flex items-center gap-1 ${isCaptacion
-                                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                                            : 'bg-white text-gray-800 border-gray-100'
+                                          ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                          : 'bg-white text-gray-800 border-gray-100'
                                           }`}>
                                           {isCaptacion && <Home size={12} className="text-emerald-700" />}
                                           {hist.tipo}
