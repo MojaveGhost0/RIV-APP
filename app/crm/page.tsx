@@ -393,24 +393,32 @@ async function exportClientPDF(
     }
     pdf.circle(marginX + 4, currentY + 5, 1.3, 'F');
 
-    // Tipo y Asesor
+    // Tipo y Asesor (medimos ancho con fuente bold 8pt antes de cambiar a normal 7pt para evitar solapamiento)
+    const tipoLabel = hist.tipo || 'Interacción';
     pdf.setFont('helvetica', 'bold');
     pdf.setFontSize(8);
     pdf.setTextColor(COLOR_DARK[0], COLOR_DARK[1], COLOR_DARK[2]);
-    pdf.text(hist.tipo || 'Interacción', marginX + 8, currentY + 6);
+    pdf.text(tipoLabel, marginX + 8, currentY + 6);
+    const tipoWidth = pdf.getTextWidth(tipoLabel);
 
-    if (hist.asesor) {
-      pdf.setFont('helvetica', 'normal');
-      pdf.setFontSize(7);
-      pdf.setTextColor(COLOR_MUTED[0], COLOR_MUTED[1], COLOR_MUTED[2]);
-      pdf.text(`(Asesor: ${hist.asesor})`, marginX + 9 + pdf.getTextWidth(hist.tipo || 'Interacción'), currentY + 6);
-    }
-
-    // Fecha
+    // Fecha (derecha)
     pdf.setFont('helvetica', 'normal');
     pdf.setFontSize(7);
     pdf.setTextColor(COLOR_MUTED[0], COLOR_MUTED[1], COLOR_MUTED[2]);
+    const dateWidth = pdf.getTextWidth(dateFormatted);
     pdf.text(dateFormatted, pageWidth - marginX - 4, currentY + 6, { align: 'right' });
+
+    if (hist.asesor) {
+      const asesorX = marginX + 8 + tipoWidth + 3;
+      const maxAsesorW = (pageWidth - marginX - 4 - dateWidth - 4) - asesorX;
+      if (maxAsesorW > 12) {
+        let asesorText = `(Asesor: ${hist.asesor})`;
+        while (asesorText.length > 6 && pdf.getTextWidth(asesorText) > maxAsesorW) {
+          asesorText = asesorText.slice(0, -4) + '...)';
+        }
+        pdf.text(asesorText, asesorX, currentY + 6);
+      }
+    }
 
     // Notas respetando padding interno
     if (lines.length > 0) {
