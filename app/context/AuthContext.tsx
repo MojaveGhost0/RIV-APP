@@ -8,7 +8,7 @@ import { setCustomBrandLogo, getActiveBrandLogo } from '../lib/brandConfig';
 // =============================================================================
 // TIPOS
 // =============================================================================
-export type UserRole = 'ADMIN' | 'ASESOR';
+export type UserRole = 'SUPER_ADMIN' | 'ADMIN' | 'ASESOR';
 
 export interface AuthUser {
   id: string;
@@ -28,11 +28,13 @@ export interface LoginResult {
 
 interface AuthContextType {
   user: AuthUser | null;
+  isSuperAdmin: boolean;
   isAdmin: boolean;
   isAsesor: boolean;
   isLoading: boolean;
   login: (username: string, password: string) => Promise<LoginResult>;
   logout: () => void;
+  getSessionToken: () => string | null;
   getAllUsers: () => AuthUser[];
   updateUserPhone: (phone: string) => Promise<void>;
   updateAgencyLogo: (logoUrl: string) => Promise<void>;
@@ -46,6 +48,7 @@ const SESSION_KEY = 'riv_session_token';
 
 // Teléfonos predeterminados de la agencia para los asesores principales
 const DEFAULT_PHONES: Record<string, string> = {
+  'usr-000': '0414-7900000',
   'usr-001': '0414-7901111',
   'usr-002': '0414-7902222',
   'usr-003': '0414-7903333',
@@ -57,6 +60,16 @@ interface DefaultUser extends AuthUser {
 
 // Usuarios predeterminados del sistema con respaldo offline/local
 const DEFAULT_USERS: DefaultUser[] = [
+  {
+    id: 'usr-000',
+    username: 'superadmin',
+    password: 'Super1234',
+    nombre: 'Super Admin RIV',
+    email: 'riv.margaritap@gmail.com',
+    rol: 'SUPER_ADMIN',
+    telefono: '0414-7900000',
+    is_active: true,
+  },
   {
     id: 'usr-001',
     username: 'gerardo garcia',
@@ -231,7 +244,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (savedSession) {
             const verification = verifySession(savedSession);
             if (verification.valid && verification.userId) {
-              const found = safeUsers.find((u: AuthUser) => u.id === verification.userId);
+              let found = safeUsers.find((u: AuthUser) => u.id === verification.userId);
+              if (!found) {
+                const defaultFallback = DEFAULT_USERS.find(u => u.id === verification.userId);
+                if (defaultFallback) {
+                  const { password: _, ...cleanFallback } = defaultFallback;
+                  found = {
+                    ...cleanFallback,
+                    telefono: safeGetStorage(`riv_user_phone_${defaultFallback.id}`) || defaultFallback.telefono || DEFAULT_PHONES[defaultFallback.id] || '',
+                    agencyLogo: savedLogo,
+                    is_active: true,
+                  };
+                }
+              }
               if (found) {
                 if (found.is_active === false) {
                   console.warn('Usuario suspendido / inactivo. Sesión terminada.');
@@ -429,7 +454,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const updateAgencyLogo = async (logoUrl: string): Promise<void> => {
-    if (user?.rol !== 'ADMIN') {
+    if (user?.rol !== 'ADMIN' && user?.rol !== 'SUPER_ADMIN') {
       throw new Error('Solo los administradores tienen permisos para modificar el logotipo global de la agencia.');
     }
     const cleanLogo = logoUrl.trim();
@@ -478,6 +503,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       
       if (error) {
+        if (error.message && error.message.includes('users_rol_check')) {
+          throw new Error('Debes ejecutar la migración SQL en Supabase para habilitar el rol SUPER_ADMIN en la tabla users (archivo stup.sql).');
+        }
         throw new Error(error.message);
       }
       
@@ -512,6 +540,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       if (error) {
+        if (error.message && error.message.includes('users_rol_check')) {
+          throw new Error('Debes ejecutar la migración SQL en Supabase para habilitar el rol SUPER_ADMIN en la tabla users (archivo stup.sql).');
+        }
         throw new Error(error.message);
       }
 
@@ -534,6 +565,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         .eq('id', userId);
 
       if (error) {
+        if (error.message && error.message.includes('users_rol_check')) {
+          throw new Error('Debes ejecutar la migración SQL en Supabase para habilitar el rol SUPER_ADMIN en la tabla users (archivo stup.sql).');
+        }
         throw new Error(error.message);
       }
 
@@ -545,13 +579,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const getSessionToken = useCallback((): string | null => {
+    return safeGetStorage(SESSION_KEY);
+  }, []);
+
   const authValue = useMemo(() => ({
     user,
-    isAdmin: user?.rol === 'ADMIN',
+    isSuperAdmin: user?.rol === 'SUPER_ADMIN',
+    isAdmin: user?.rol === 'ADMIN' || user?.rol === 'SUPER_ADMIN',
     isAsesor: user?.rol === 'ASESOR',
     isLoading,
     login,
     logout,
+    getSessionToken,
     getAllUsers,
     updateUserPhone,
     updateAgencyLogo,
@@ -559,7 +599,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     addUser,
     updateUser,
     deleteUser,
-  }), [user, isLoading, allUsers, getAllUsers, getAdvisorPhone]);
+  }), [user, isLoading, allUsers, getSessionToken, getAllUsers, getAdvisorPhone]);
 
   return (
     <AuthContext.Provider value={authValue}>

@@ -8,7 +8,8 @@ import { useRouter } from 'next/navigation';
 import {
   User, Shield, ChevronRight, LogOut, Home, Calendar, Phone,
   MessageCircle, Edit2, CheckCircle, X, Save, AlertCircle,
-  Upload, RotateCcw, Sparkles, Image as ImageIcon, Users, Plus, Trash2
+  Upload, RotateCcw, Sparkles, Image as ImageIcon, Users, Plus, Trash2,
+  Crown, Database, Download, Loader2
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { containerVariants, itemVariants } from '../lib/motion';
@@ -16,11 +17,65 @@ import BrandLogo from '../components/BrandLogo';
 import { DEFAULT_BRAND_CONFIG } from '../lib/brandConfig';
 
 export default function Perfil() {
-  const { user, isAdmin, logout, updateUserPhone, updateAgencyLogo, getAllUsers, addUser, updateUser, deleteUser } = useAuth();
-  const { properties, appointments } = useData();
+  const { user, isSuperAdmin, isAdmin, logout, getSessionToken, updateUserPhone, updateAgencyLogo, getAllUsers, addUser, updateUser, deleteUser } = useAuth();
+  const { properties, appointments, crmLogs } = useData();
   const router = useRouter();
 
   const { showToast, confirm } = useToast();
+
+  // Estado para Exportar Respaldo SQL (Exclusivo SUPER_ADMIN)
+  const [isExportingSql, setIsExportingSql] = useState(false);
+
+  const handleExportSqlBackup = async () => {
+    if (!isSuperAdmin) {
+      showToast('Solo el rol SUPER ADMIN puede exportar el respaldo SQL.', 'error');
+      return;
+    }
+    const token = getSessionToken();
+    if (!token) {
+      showToast('Sesión expirada. Vuelve a iniciar sesión para exportar el archivo SQL.', 'error');
+      return;
+    }
+
+    setIsExportingSql(true);
+    try {
+      const res = await fetch('/api/admin/export-sql', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ sessionToken: token }),
+      });
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData?.error || 'No se pudo generar el respaldo SQL.');
+      }
+
+      const sqlText = await res.text();
+      const filename =
+        res.headers.get('X-Backup-Filename') ||
+        `riv_margarita_backup_${new Date().toISOString().slice(0, 10)}.sql`;
+
+      const blob = new Blob([sqlText], { type: 'application/sql;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+
+      showToast(`Respaldo SQL descargado: ${filename}`);
+    } catch (err: any) {
+      console.error('Error exportando respaldo SQL:', err);
+      showToast(err?.message || 'Error al exportar el archivo SQL.', 'error');
+    } finally {
+      setIsExportingSql(false);
+    }
+  };
 
   const [isEditPhoneModalOpen, setIsEditPhoneModalOpen] = useState(false);
   const [phoneInput, setPhoneInput] = useState('');
@@ -304,11 +359,25 @@ export default function Perfil() {
             <p className="text-xs sm:text-sm text-gray-500 font-medium">{user?.email}</p>
             <div className="flex items-center gap-2 mt-2 flex-wrap">
               <span className={`inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full border shadow-xs ${
-                isAdmin
+                isSuperAdmin
+                  ? 'bg-gradient-to-r from-[#590016] to-vinotinto text-[#FCE8A6] border-dorado/60 shadow-sm'
+                  : isAdmin
                   ? 'bg-dorado/15 text-dorado-dark border-dorado/30'
                   : 'bg-vinotinto/10 text-vinotinto border-vinotinto/20'
               }`}>
-                {isAdmin ? <Sparkles size={11} className="text-dorado" /> : <Shield size={11} />} {user?.rol}
+                {isSuperAdmin ? (
+                  <>
+                    <Crown size={12} className="text-dorado" /> SUPER ADMIN
+                  </>
+                ) : isAdmin ? (
+                  <>
+                    <Sparkles size={11} className="text-dorado" /> {user?.rol}
+                  </>
+                ) : (
+                  <>
+                    <Shield size={11} /> {user?.rol}
+                  </>
+                )}
               </span>
               {user?.telefono && (
                 <span className="inline-flex items-center gap-1 text-xs font-mono font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
@@ -486,7 +555,74 @@ export default function Perfil() {
           </motion.div>
         )}
 
-        {/* GESTIÓN DE USUARIOS (SOLO ADMIN) */}
+        {/* PANEL EXCLUSIVO SUPER ADMIN: EXPORTAR RESPALDO DE BASE DE DATOS (.SQL) */}
+        {isSuperAdmin && (
+          <motion.div
+            variants={itemVariants}
+            className="bg-gradient-to-br from-[#4A0012] via-[#800020] to-[#590016] rounded-2xl border border-dorado/40 shadow-lg shadow-vinotinto/20 p-4 sm:p-5 text-white space-y-3.5 relative overflow-hidden"
+          >
+            <div className="absolute -right-8 -top-8 w-32 h-32 rounded-full bg-dorado/15 blur-2xl pointer-events-none" />
+            <div className="flex items-start justify-between gap-3 relative z-10">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-black/25 border border-dorado/40 flex items-center justify-center text-dorado shrink-0 shadow-sm">
+                  <Database size={20} />
+                </div>
+                <div>
+                  <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-dorado/20 border border-dorado/40 text-[9px] font-black uppercase tracking-widest text-[#FCE8A6] mb-1">
+                    <Crown size={10} className="text-dorado" /> Exclusivo Super Admin
+                  </div>
+                  <h3 className="text-sm sm:text-base font-extrabold text-white leading-tight">
+                    Respaldo de Base de Datos (.SQL)
+                  </h3>
+                </div>
+              </div>
+            </div>
+
+            <p className="text-xs text-white/80 leading-relaxed relative z-10">
+              Exporta un archivo <code className="bg-black/25 px-1.5 py-0.5 rounded text-[#FCE8A6] font-mono text-[11px]">.sql</code> completo de PostgreSQL con la estructura de tablas, vectores de IA (1536d) y todos los registros actuales de Supabase listos para restaurar.
+            </p>
+
+            <div className="grid grid-cols-4 gap-1.5 text-center relative z-10">
+              <div className="bg-black/20 border border-white/10 rounded-xl py-1.5 px-1">
+                <p className="text-sm font-black text-[#FCE8A6]">{getAllUsers().length}</p>
+                <p className="text-[9px] text-white/70 font-semibold uppercase">Users</p>
+              </div>
+              <div className="bg-black/20 border border-white/10 rounded-xl py-1.5 px-1">
+                <p className="text-sm font-black text-[#FCE8A6]">{properties.length}</p>
+                <p className="text-[9px] text-white/70 font-semibold uppercase">Inmuebles</p>
+              </div>
+              <div className="bg-black/20 border border-white/10 rounded-xl py-1.5 px-1">
+                <p className="text-sm font-black text-[#FCE8A6]">{appointments.length}</p>
+                <p className="text-[9px] text-white/70 font-semibold uppercase">Citas</p>
+              </div>
+              <div className="bg-black/20 border border-white/10 rounded-xl py-1.5 px-1">
+                <p className="text-sm font-black text-[#FCE8A6]">{crmLogs.length}</p>
+                <p className="text-[9px] text-white/70 font-semibold uppercase">CRM</p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleExportSqlBackup}
+              disabled={isExportingSql}
+              className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-[#D4AF37] via-[#E5C158] to-[#C89F2B] text-[#3B0010] font-extrabold text-xs sm:text-sm shadow-md hover:brightness-105 active:scale-[0.98] disabled:opacity-70 transition-all flex items-center justify-center gap-2 cursor-pointer relative z-10"
+            >
+              {isExportingSql ? (
+                <>
+                  <Loader2 size={16} className="animate-spin" />
+                  <span>Generando archivo .SQL...</span>
+                </>
+              ) : (
+                <>
+                  <Download size={16} />
+                  <span>Exportar Base de Datos (.SQL)</span>
+                </>
+              )}
+            </button>
+          </motion.div>
+        )}
+
+        {/* GESTIÓN DE USUARIOS (SOLO ADMIN / SUPER ADMIN) */}
         {isAdmin && (
           <motion.div
             variants={itemVariants}
@@ -511,12 +647,20 @@ export default function Perfil() {
             </div>
 
             <div className="mt-3 divide-y divide-gray-50 border border-gray-50 rounded-xl overflow-hidden">
-              {getAllUsers().map(u => (
+              {getAllUsers().map(u => {
+                const targetIsSuperAdmin = u.rol === 'SUPER_ADMIN';
+                const canEditTarget = isSuperAdmin || !targetIsSuperAdmin;
+                return (
                 <div key={u.id} className="p-3 flex items-center justify-between hover:bg-gray-50 transition">
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <p className="text-sm font-bold text-gray-800 flex items-center gap-1.5">
                         {u.nombre}
+                        {u.rol === 'SUPER_ADMIN' && (
+                          <span title="Super Administrador">
+                            <Crown size={13} className="text-dorado-dark" />
+                          </span>
+                        )}
                         {u.rol === 'ADMIN' && <Shield size={12} className="text-vinotinto" />}
                       </p>
                       <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
@@ -530,14 +674,16 @@ export default function Perfil() {
                     <p className="text-xs text-gray-500 mt-0.5">{u.username} • {u.email}</p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => handleOpenManageUser(u)}
-                      className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition"
-                      title="Editar usuario"
-                    >
-                      <Edit2 size={14} />
-                    </button>
-                    {u.id !== user?.id && (
+                    {canEditTarget && (
+                      <button
+                        onClick={() => handleOpenManageUser(u)}
+                        className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition"
+                        title="Editar usuario"
+                      >
+                        <Edit2 size={14} />
+                      </button>
+                    )}
+                    {canEditTarget && u.id !== user?.id && (
                       <button
                         onClick={() => handleDeleteUser(u.id, u.nombre)}
                         className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition"
@@ -548,7 +694,8 @@ export default function Perfil() {
                     )}
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </motion.div>
         )}
@@ -750,6 +897,9 @@ export default function Perfil() {
                     >
                       <option value="ASESOR">ASESOR</option>
                       <option value="ADMIN">ADMIN (Acceso Total)</option>
+                      {isSuperAdmin && (
+                        <option value="SUPER_ADMIN">SUPER ADMIN (+ Exportar SQL)</option>
+                      )}
                     </select>
                   </div>
                   <div>

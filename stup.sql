@@ -15,24 +15,28 @@ CREATE TABLE IF NOT EXISTS users (
   password TEXT NOT NULL,
   nombre TEXT NOT NULL,
   email TEXT NOT NULL,
-  rol TEXT NOT NULL CHECK (rol IN ('ADMIN', 'ASESOR')),
+  rol TEXT NOT NULL CHECK (rol IN ('SUPER_ADMIN', 'ADMIN', 'ASESOR')),
   telefono TEXT,
   is_active BOOLEAN NOT NULL DEFAULT true,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Migración segura si la tabla ya existía previamente
+-- Migración segura si la tabla ya existía previamente (habilita SUPER_ADMIN)
 ALTER TABLE users ADD COLUMN IF NOT EXISTS telefono TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE users DROP CONSTRAINT IF EXISTS users_rol_check;
+ALTER TABLE users ADD CONSTRAINT users_rol_check CHECK (rol IN ('SUPER_ADMIN', 'ADMIN', 'ASESOR'));
 UPDATE users SET is_active = true WHERE is_active IS NULL;
 
 -- Datos iniciales de usuarios con contraseñas hasheadas con bcrypt (pgcrypto)
--- Se incluye el teléfono de contacto oficial de cada asesor
+-- Se incluye el usuario SUPER_ADMIN y el teléfono de contacto oficial de cada asesor
 INSERT INTO users (id, username, password, nombre, email, rol, telefono, is_active) VALUES
+('usr-000', 'superadmin', crypt('Super1234', gen_salt('bf')), 'Super Admin RIV', 'riv.margaritap@gmail.com', 'SUPER_ADMIN', '0414-7900000', true),
 ('usr-001', 'gerardo garcia', crypt('Juan1234', gen_salt('bf')), 'Gerardo Garcia', 'admin@rivmargarita.com', 'ADMIN', '0414-7901111', true),
 ('usr-002', 'Juan Garcia', crypt('mumu1234', gen_salt('bf')), 'Juan García', 'juan.garcia@rivmargarita.com', 'ASESOR', '0414-7902222', true),
 ('usr-003', 'amado lovera', crypt('123456', gen_salt('bf')), 'Amado Lovera', 'amadolovera@rivmargarita.com', 'ASESOR', '0414-7903333', true)
 ON CONFLICT (id) DO UPDATE SET 
+  rol = EXCLUDED.rol,
   password = EXCLUDED.password,
   telefono = COALESCE(EXCLUDED.telefono, users.telefono),
   is_active = COALESCE(users.is_active, true);
