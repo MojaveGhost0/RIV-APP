@@ -46,17 +46,28 @@ export default function GestorCitas() {
   const [calendarMonth, setCalendarMonth] = useState<Date>(() => new Date());
   const [isCalendarOpen, setIsCalendarOpen] = useState(true);
 
-  // Estados para Filtros en Histórico General (Requerimiento 5)
+  // Estados para Búsqueda y Filtros en tiempo real (disponibles en Próximas e Histórico)
   const [historicoSearch, setHistoricoSearch] = useState('');
   const [historicoDesde, setHistoricoDesde] = useState('');
   const [historicoHasta, setHistoricoHasta] = useState('');
   const [historicoEstado, setHistoricoEstado] = useState<'Todas' | 'Completada' | 'Vencida'>('Todas');
+  const [isFiltersExpanded, setIsFiltersExpanded] = useState(false);
+
+  const hasActiveFilters = Boolean(
+    historicoSearch.trim() ||
+    historicoDesde ||
+    historicoHasta ||
+    (activeTab === 'historico' && historicoEstado !== 'Todas') ||
+    selectedCalendarDate
+  );
 
   // REGLA DE NEGOCIO (DT-04: normalize compartido desde searchEngine.ts):
   // - Asesor solo ve sus propias citas.
   // - Admin ve todas las citas de la agencia.
   // - Próximas: pendientes cuya fecha+hora aún NO ha pasado (orden ascendente).
   // - Histórico: completadas, canceladas o pendientes ya vencidas (orden descendente).
+  // - Si el usuario selecciona un día específico en el calendario, se muestran todas las citas de ese día
+  //   (respetando el rol) para que los puntos del calendario siempre arrojen resultados inmediatos.
   const myNombre = normalize(user?.nombre ?? '');
   const citasVisibles = appointments
     .filter(cita => {
@@ -64,36 +75,39 @@ export default function GestorCitas() {
       if (!isAdmin && !esMia) return false;
       const pasada = isCitaPasada(cita, now);
 
-      // Filtro por Tab
-      if (activeTab === 'proximas') {
-        if (cita.estado !== 'Pendiente' || pasada) return false;
-      } else if (activeTab === 'historico') {
-        if (cita.estado === 'Pendiente' && !pasada) return false;
+      // Si eligió un día exacto en el calendario, filtramos por ese día sin ocultarlo por la pestaña
+      if (selectedCalendarDate) {
+        if (cita.fecha !== selectedCalendarDate) return false;
+      } else {
+        // Filtro por Tab cuando no hay día específico seleccionado en calendario
+        if (activeTab === 'proximas') {
+          if (cita.estado !== 'Pendiente' || pasada) return false;
+        } else if (activeTab === 'historico') {
+          if (cita.estado === 'Pendiente' && !pasada) return false;
 
-        // Filtro de búsqueda en tiempo real (Requerimiento 5)
-        if (historicoSearch.trim()) {
-          const q = normalize(historicoSearch);
-          const matchCliente = normalize(cita.cliente || '').includes(q);
-          const matchTitulo = normalize(cita.titulo || '').includes(q);
-          if (!matchCliente && !matchTitulo) return false;
-        }
-
-        // Filtro de rango de fechas (Requerimiento 5)
-        if (historicoDesde && cita.fecha < historicoDesde) return false;
-        if (historicoHasta && cita.fecha > historicoHasta) return false;
-
-        // Filtro rápido de estado (Requerimiento 5)
-        if (historicoEstado === 'Completada' && cita.estado !== 'Completada') return false;
-        if (historicoEstado === 'Vencida') {
-          const esVencida = cita.estado === 'Vencida' || (cita.estado === 'Pendiente' && pasada);
-          if (!esVencida) return false;
+          // Filtro rápido de estado en histórico
+          if (historicoEstado === 'Completada' && cita.estado !== 'Completada') return false;
+          if (historicoEstado === 'Vencida') {
+            const esVencida = cita.estado === 'Vencida' || (cita.estado === 'Pendiente' && pasada);
+            if (!esVencida) return false;
+          }
         }
       }
 
-      // Filtro por fecha interactiva seleccionada en calendario (Requerimiento 4)
-      if (selectedCalendarDate && cita.fecha !== selectedCalendarDate) {
-        return false;
+      // Filtro de búsqueda instantánea (cliente, título, tipo, asesor o fecha) en ambas pestañas
+      if (historicoSearch.trim()) {
+        const q = normalize(historicoSearch);
+        const matchCliente = normalize(cita.cliente || '').includes(q);
+        const matchTitulo = normalize(cita.titulo || '').includes(q);
+        const matchTipo = normalize(cita.tipo || '').includes(q);
+        const matchAsesor = (cita.asesores || []).some(a => normalize(a).includes(q));
+        const matchFecha = (cita.fecha || '').includes(historicoSearch.trim());
+        if (!matchCliente && !matchTitulo && !matchTipo && !matchAsesor && !matchFecha) return false;
       }
+
+      // Filtro de rango de fechas
+      if (historicoDesde && cita.fecha < historicoDesde) return false;
+      if (historicoHasta && cita.fecha > historicoHasta) return false;
 
       return true;
     })
@@ -544,18 +558,22 @@ export default function GestorCitas() {
         )}
       </div>
 
-      {/* CONTROLES DE BÚSQUEDA Y FILTROS EN HISTÓRICO GENERAL (Requerimiento 5) */}
-      {activeTab === 'historico' && (
-        <div className="px-4 mb-4 relative z-10">
-          <div className="bg-white/90 backdrop-blur-md rounded-2xl p-4 border border-gray-100 shadow-xs space-y-3">
-            <div className="flex items-center justify-between pb-2 border-b border-gray-100">
-              <div className="flex items-center gap-2">
-                <Filter size={15} className="text-vinotinto" />
-                <h3 className="text-xs font-bold text-gray-800 uppercase tracking-wider">
-                  Filtros del Histórico
-                </h3>
-              </div>
-              {(historicoSearch || historicoDesde || historicoHasta || historicoEstado !== 'Todas') && (
+      {/* BUSCADOR Y FILTROS EN TIEMPO REAL (siempre accesibles, con contador inmediato) */}
+      <div className="px-4 mb-4 relative z-10">
+        <div className="bg-white/95 backdrop-blur-md rounded-2xl p-3.5 border border-gray-100 shadow-xs space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <Filter size={14} className="text-vinotinto shrink-0" />
+              <h3 className="text-[11px] font-extrabold text-gray-800 uppercase tracking-wider truncate">
+                {activeTab === 'historico' ? 'Filtros del Histórico' : 'Buscar y Filtrar Citas'}
+              </h3>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-vinotinto/10 text-vinotinto shrink-0">
+                {citasVisibles.length} {citasVisibles.length === 1 ? 'cita' : 'citas'}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              {hasActiveFilters && (
                 <button
                   type="button"
                   onClick={() => {
@@ -563,44 +581,69 @@ export default function GestorCitas() {
                     setHistoricoDesde('');
                     setHistoricoHasta('');
                     setHistoricoEstado('Todas');
+                    setSelectedCalendarDate(null);
                   }}
                   className="text-[11px] font-bold text-vinotinto hover:underline flex items-center gap-1 cursor-pointer"
                 >
-                  <RotateCcw size={11} /> Limpiar filtros
+                  <RotateCcw size={11} /> Limpiar
                 </button>
               )}
+              <button
+                type="button"
+                onClick={() => setIsFiltersExpanded(v => !v)}
+                className="text-[11px] font-bold text-gray-500 hover:text-vinotinto bg-gray-100 hover:bg-vinotinto/10 px-2 py-1 rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
+              >
+                {isFiltersExpanded || activeTab === 'historico' ? 'Ocultar' : 'Fechas'}
+                {isFiltersExpanded || activeTab === 'historico' ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+              </button>
             </div>
+          </div>
 
-            {/* Buscador en tiempo real por cliente o título */}
-            <div className="relative group">
-              <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-vinotinto transition-colors" />
-              <input
-                type="text"
-                value={historicoSearch}
-                onChange={e => setHistoricoSearch(e.target.value)}
-                placeholder="Buscar por nombre de cliente o título de propiedad..."
-                className="w-full pl-9 pr-8 py-2.5 bg-gray-50/80 border border-gray-200/80 rounded-xl text-xs focus:outline-none focus:bg-white focus:ring-2 focus:ring-vinotinto/20 focus:border-vinotinto transition-all"
-              />
-              {historicoSearch && (
-                <button
-                  type="button"
-                  onClick={() => setHistoricoSearch('')}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 cursor-pointer"
-                >
-                  <X size={14} />
-                </button>
-              )}
-            </div>
+          {/* Buscador instantáneo por cliente, título, tipo o asesor */}
+          <div className="relative group">
+            <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-vinotinto transition-colors" />
+            <input
+              type="text"
+              value={historicoSearch}
+              onChange={e => {
+                const val = e.target.value;
+                setHistoricoSearch(val);
+                if (val.trim()) {
+                  // Evitar que una fecha previa del calendario bloquee resultados y mostrar resultados arriba al instante
+                  if (selectedCalendarDate) setSelectedCalendarDate(null);
+                  if (isCalendarOpen) setIsCalendarOpen(false);
+                }
+              }}
+              placeholder="Buscar por cliente, inmueble, asesor o tipo..."
+              className="w-full pl-9 pr-8 py-2.5 bg-gray-50/80 border border-gray-200/80 rounded-xl text-xs focus:outline-none focus:bg-white focus:ring-2 focus:ring-vinotinto/20 focus:border-vinotinto transition-all"
+            />
+            {historicoSearch && (
+              <button
+                type="button"
+                onClick={() => setHistoricoSearch('')}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 cursor-pointer"
+              >
+                <X size={14} />
+              </button>
+            )}
+          </div>
 
-            {/* Rango de fechas y filtro rápido por estado */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+          {/* Rango de fechas y filtro rápido por estado */}
+          {(activeTab === 'historico' || isFiltersExpanded) && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-gray-100">
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="block text-[10px] font-bold text-gray-500 mb-1">Fecha desde</label>
                   <input
                     type="date"
                     value={historicoDesde}
-                    onChange={e => setHistoricoDesde(e.target.value)}
+                    onChange={e => {
+                      setHistoricoDesde(e.target.value);
+                      if (e.target.value) {
+                        if (selectedCalendarDate) setSelectedCalendarDate(null);
+                        if (isCalendarOpen) setIsCalendarOpen(false);
+                      }
+                    }}
                     className="w-full p-2 bg-gray-50/80 border border-gray-200/80 rounded-xl text-xs focus:outline-none focus:bg-white focus:ring-2 focus:ring-vinotinto/20"
                   />
                 </div>
@@ -609,35 +652,47 @@ export default function GestorCitas() {
                   <input
                     type="date"
                     value={historicoHasta}
-                    onChange={e => setHistoricoHasta(e.target.value)}
+                    onChange={e => {
+                      setHistoricoHasta(e.target.value);
+                      if (e.target.value) {
+                        if (selectedCalendarDate) setSelectedCalendarDate(null);
+                        if (isCalendarOpen) setIsCalendarOpen(false);
+                      }
+                    }}
                     className="w-full p-2 bg-gray-50/80 border border-gray-200/80 rounded-xl text-xs focus:outline-none focus:bg-white focus:ring-2 focus:ring-vinotinto/20"
                   />
                 </div>
               </div>
 
-              <div>
-                <label className="block text-[10px] font-bold text-gray-500 mb-1">Estado de la Cita</label>
-                <div className="flex bg-gray-100 p-0.5 rounded-xl">
-                  {(['Todas', 'Completada', 'Vencida'] as const).map(st => (
-                    <button
-                      key={st}
-                      type="button"
-                      onClick={() => setHistoricoEstado(st)}
-                      className={`flex-1 py-1.5 text-[11px] font-bold rounded-lg transition-all cursor-pointer ${
-                        historicoEstado === st
-                          ? 'bg-white text-vinotinto shadow-xs'
-                          : 'text-gray-500 hover:text-gray-800'
-                      }`}
-                    >
-                      {st}
-                    </button>
-                  ))}
+              {activeTab === 'historico' && (
+                <div>
+                  <label className="block text-[10px] font-bold text-gray-500 mb-1">Estado de la Cita</label>
+                  <div className="flex bg-gray-100 p-0.5 rounded-xl">
+                    {(['Todas', 'Completada', 'Vencida'] as const).map(st => (
+                      <button
+                        key={st}
+                        type="button"
+                        onClick={() => {
+                          setHistoricoEstado(st);
+                          if (selectedCalendarDate) setSelectedCalendarDate(null);
+                          if (isCalendarOpen) setIsCalendarOpen(false);
+                        }}
+                        className={`flex-1 py-1.5 text-[11px] font-bold rounded-lg transition-all cursor-pointer ${
+                          historicoEstado === st
+                            ? 'bg-white text-vinotinto shadow-xs'
+                            : 'text-gray-500 hover:text-gray-800'
+                        }`}
+                      >
+                        {st}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
-          </div>
+          )}
         </div>
-      )}
+      </div>
 
       {/* LISTA DE CITAS */}
       <AnimatePresence mode="wait" initial={false}>
@@ -650,10 +705,31 @@ export default function GestorCitas() {
         className="px-4 pb-28 space-y-3.5 relative z-10"
       >
         {citasVisibles.length === 0 ? (
-          <div className="text-center py-16 bg-white/80 backdrop-blur-md rounded-2xl border border-gray-100 mt-2 shadow-xs">
+          <div className="text-center py-14 bg-white/80 backdrop-blur-md rounded-2xl border border-gray-100 mt-2 shadow-xs px-4">
             <CalendarIcon className="mx-auto text-gray-300 mb-3" size={44} />
-            <p className="text-gray-700 font-bold">No hay citas en esta vista</p>
-            <p className="text-xs sm:text-sm text-gray-400 mt-1">Toca el botón + para agendar una nueva cita.</p>
+            <p className="text-gray-700 font-bold">
+              {hasActiveFilters ? 'No se encontraron citas con ese filtro' : 'No hay citas en esta vista'}
+            </p>
+            <p className="text-xs sm:text-sm text-gray-400 mt-1">
+              {hasActiveFilters
+                ? 'Prueba limpiando los filtros o cambiando de pestaña (Próximas / Histórico).'
+                : 'Toca el botón + para agendar una nueva cita.'}
+            </p>
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={() => {
+                  setHistoricoSearch('');
+                  setHistoricoDesde('');
+                  setHistoricoHasta('');
+                  setHistoricoEstado('Todas');
+                  setSelectedCalendarDate(null);
+                }}
+                className="mt-3 px-4 py-2 bg-vinotinto text-white text-xs font-bold rounded-xl shadow-sm hover:opacity-95 transition cursor-pointer"
+              >
+                Limpiar filtros
+              </button>
+            )}
           </div>
         ) : (
           <AnimatePresence initial={false}>
